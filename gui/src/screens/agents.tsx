@@ -479,13 +479,14 @@ function PromptCard({ prompt }: { prompt: string }) {
 function PhoneAgents() {
   const [st, err, reload] = useOp(agentStatus, []);
   useEffect(() => onAgent(reload), [reload]);
-  const [groups, setGroups] = useState<string[]>(GROUPS.filter((g) => !g.sensitive && g.key !== "derived").map((g) => g.key));
+  // owner 2026-11-29: every group but infectious disease tests, age and sex, the phone's health app, a year, an hour
+  const [groups, setGroups] = useState<string[]>(GROUPS.filter((g) => g.key !== "infectious" && g.key !== "derived").map((g) => g.key));
   const [detail, setDetail] = useState(false);
   const [reports, setReports] = useState(false);
-  const [profile, setProfile] = useState(false);
-  const [systemHealth, setSystemHealth] = useState(false);
-  const [days, setDays] = useState(90);
-  const [minutes, setMinutes] = useState(15);
+  const [profile, setProfile] = useState(true);
+  const [systemHealth, setSystemHealth] = useState(true);
+  const [days, setDays] = useState(365);
+  const [minutes, setMinutes] = useState(60);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string>();
   // the token exists only in this answer (shown once)
