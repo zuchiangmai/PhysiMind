@@ -161,9 +161,10 @@ export function Group({ title, after, children, className = "", ...rest }: { tit
   );
 }
 
-/** A coloured circle behind an icon, as Settings draws its rows' symbols. */
+/** A coloured circle behind an icon, as Settings draws its rows' symbols: on iOS about its 29pt, on Android the
+ *  40dp of a Material list. */
 export const IconDot = ({ color = "#0a7397", children, className = "" }: { color?: string; children: ReactNode; className?: string }) => (
-  <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${className}`} style={{ background: `${color}26`, color }}>
+  <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ios:h-[30px] ios:w-[30px] ios:[&>svg]:h-[18px] ios:[&>svg]:w-[18px] ${className}`} style={{ background: `${color}26`, color }}>
     {children}
   </span>
 );
@@ -195,14 +196,15 @@ export function Item({
       {icon && <IconDot color={color}>{icon}</IconDot>}
       <span className="min-w-0 flex-1">
         <span className="block text-[17px] leading-snug material:text-[16px]">{title}</span>
-        {text && <span className="mt-0.5 block text-[14px] leading-snug text-black/55 dark:text-white/55">{text}</span>}
+        {text && <span className="mt-0.5 block text-[14px] leading-snug text-black/55 ios:text-[13px] dark:text-white/55">{text}</span>}
       </span>
       {/* a value may be a long name too: it shrinks and wraps, keeping at most half the row */}
       {after !== undefined && <span className="max-w-1/2 min-w-0 text-end text-[15px] text-black/55 dark:text-white/55">{after}</span>}
       {onClick && chevron && <RowChevron />}
     </>
   );
-  const cls = `flex w-full min-h-[64px] items-center gap-4 px-4 py-3 text-start ${className}`;
+  // iOS rows as compact as Settings' (a smaller icon, less height); Material keeps its list's
+  const cls = `flex w-full min-h-[64px] items-center gap-4 px-4 py-3 text-start ios:min-h-[52px] ios:gap-3 ios:py-2.5 ${className}`;
   if (!onClick) return <div className={cls}>{body}</div>;
   return (
     <button type="button" className={`select-none ${cls} transition-colors active:bg-black/5 dark:active:bg-white/10`} onClick={onClick} {...rest}>
@@ -233,13 +235,13 @@ export const SearchPill = ({ className = "", ...rest }: ComponentProps<"input">)
 export const Callout = ({ icon, title, text, onClick }: { icon: ReactNode; title: ReactNode; text?: ReactNode; onClick: () => void }) => (
   <button
     type="button"
-    className="select-none mb-5 flex w-full items-center gap-4 rounded-3xl bg-amber-400/20 px-4 py-3.5 text-start transition-colors active:bg-amber-400/30"
+    className="select-none mb-5 flex w-full items-center gap-4 rounded-3xl bg-amber-400/20 px-4 py-3.5 text-start ios:gap-3 ios:py-3 transition-colors active:bg-amber-400/30"
     onClick={onClick}
   >
     <IconDot color="#b45309">{icon}</IconDot>
     <span className="min-w-0 flex-1">
       <span className="block text-[16px] font-semibold">{title}</span>
-      {text && <span className="block text-[14px] text-black/60 dark:text-white/60">{text}</span>}
+      {text && <span className="block text-[14px] text-black/60 ios:text-[13px] dark:text-white/60">{text}</span>}
     </span>
     <svg className="h-4 w-4 shrink-0 opacity-50" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M6 3.5 10.5 8 6 12.5" />

@@ -53,7 +53,7 @@ function FilePick({ path, onPath, kind }: { path?: string; onPath: (p: string) =
     isDesktop ? (
       <Item key={title} color={color} icon={<Icon k={icon} />} title={title} onClick={async () => { const p = await chooseImportFile(types); if (p) chosen(p); }} />
     ) : (
-      <label key={title} className="select-none flex min-h-[64px] w-full cursor-pointer items-center gap-4 px-4 py-3 transition-colors active:bg-black/5 dark:active:bg-white/10">
+      <label key={title} className="select-none flex min-h-[64px] w-full cursor-pointer items-center gap-4 px-4 py-3 ios:min-h-[52px] ios:gap-3 ios:py-2.5 transition-colors active:bg-black/5 dark:active:bg-white/10">
         <IconDot color={color}>
           <Icon k={icon} />
         </IconDot>
