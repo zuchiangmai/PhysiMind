@@ -173,7 +173,8 @@ export function Item({
         <span className="block text-[17px] leading-snug material:text-[16px]">{title}</span>
         {text && <span className="mt-0.5 block text-[14px] leading-snug text-black/55 dark:text-white/55">{text}</span>}
       </span>
-      {after !== undefined && <span className="shrink-0 text-end text-[15px] text-black/55 dark:text-white/55">{after}</span>}
+      {/* a value may be a long name too: it shrinks and wraps, keeping at most half the row */}
+      {after !== undefined && <span className="max-w-1/2 min-w-0 text-end text-[15px] text-black/55 dark:text-white/55">{after}</span>}
       {onClick && chevron && <RowChevron />}
     </>
   );

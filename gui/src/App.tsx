@@ -543,8 +543,10 @@ function Shell({ status }: { status?: Status }) {
           <p className="text-[13px] text-black/55 dark:text-white/55">{t("Apple Health export, PhysiMind backup, WHOOP data")}</p>
         </div>
       )}
+      {/* a 16 px gutter from the screen's edges, outside the safe areas (an iPad's status bar, home indicator and
+          rounded corners; 0 on a computer) */}
       <nav
-        className={`sticky top-3 m-3 mr-0 hidden h-[calc(100dvh-24px)] flex-col gap-4 overflow-y-auto rounded-[22px] p-3 shadow-xl select-none wide:flex ${MAC && isDesktop ? "pt-14" : ""} ${dash ? "bg-white/80 dark:bg-neutral-900/80" : "bg-white dark:bg-neutral-900"}`}
+        className={`sticky top-[calc(var(--k-safe-area-top)+16px)] ms-[calc(var(--k-safe-area-left)+16px)] mt-[calc(var(--k-safe-area-top)+16px)] mb-[calc(var(--k-safe-area-bottom)+16px)] hidden h-[calc(100dvh-var(--k-safe-area-top)-var(--k-safe-area-bottom)-32px)] flex-col gap-4 overflow-y-auto rounded-[22px] p-3 shadow-xl select-none wide:flex ${MAC && isDesktop ? "pt-14" : ""} ${dash ? "bg-white/80 dark:bg-neutral-900/80" : "bg-white dark:bg-neutral-900"}`}
         aria-label={t("Sections")}
       >
         <ul className="flex flex-col gap-0.5">
@@ -748,7 +750,7 @@ function StackPage({ entry, at, came, photo, children }: { entry: Entry; at: key
         ref={scroller}
         // the background is the shell's (the dashboard's photo, else the grouped colour)
         colors={{ bgIos: "", bgMaterial: "" }}
-        className={`px-4 pb-[calc(var(--k-safe-area-bottom)+108px)] wide:px-9 wide:pt-6 wide:pb-16 ${MAC && isDesktop ? "wide:pt-[4.4rem]" : ""}`}
+        className={`px-4 pb-[calc(var(--k-safe-area-bottom)+108px)] wide:ps-9 wide:pe-[calc(var(--k-safe-area-right)+2.25rem)] wide:pt-6 wide:pb-[calc(var(--k-safe-area-bottom)+4rem)] ${MAC && isDesktop ? "wide:pt-[4.4rem]" : ""}`}
         data-photo={photo || undefined}
       >
         <PageContext.Provider value={info}>{children(titles, title)}</PageContext.Provider>
@@ -776,7 +778,9 @@ function TopBar({ title, back, right, photo, className = "" }: { title: string; 
       large={!wide}
       transparent
       colors={photo ? { bgIos: PHOTO_BAR_IOS } : undefined}
-      title={title}
+      // the same node is the large title (wraps, app.css) and the bar's own once scrolled (one line, cut short)
+      title={<span data-title>{title}</span>}
+      titleClassName="min-w-0 max-w-[calc(100%-11rem)] overflow-hidden text-ellipsis"
       className={`-mx-4 w-[calc(100%+2rem)]! wide:-mx-9 wide:-mt-6 wide:w-[calc(100%+4.5rem)]! ${className}`}
       innerClassName="wide:mx-auto wide:max-w-3xl wide:px-0!"
       left={back && <NavbarBackLink text={t("Back")} showText={theme === "ios"} onClick={back} />}

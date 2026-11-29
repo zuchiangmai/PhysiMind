@@ -147,9 +147,12 @@ function Section({
       {from.length > 0 && (
         <p className="mx-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-black/10 py-3 text-[13px] text-black/55 dark:border-white/10 dark:text-white/55">
           {from.map(([label, at]) => (
-            <span key={label} className="inline-flex items-center gap-1.5">
-              <span className="rounded-md bg-black/5 px-1.5 py-0.5 text-[12px] font-medium text-black/70 dark:bg-white/10 dark:text-white/70">{label}</span>
-              {shortDate(at)}
+            <span key={label} className="inline-flex max-w-full min-w-0 items-center gap-1.5">
+              {/* one line: a long device name ends in "…" (whole on hover, and for screen readers), the date never breaks */}
+              <span className="min-w-0 truncate rounded-md bg-black/5 px-1.5 py-0.5 text-[12px] font-medium text-black/70 dark:bg-white/10 dark:text-white/70" title={label}>
+                {label}
+              </span>
+              <span className="shrink-0 whitespace-nowrap">{shortDate(at)}</span>
             </span>
           ))}
         </p>

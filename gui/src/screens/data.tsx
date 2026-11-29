@@ -224,12 +224,12 @@ function Sources({ go, path: [kind, id] }: { go: (p: Page) => void; path: string
                 key={b.import_id}
                 icon={null}
                 label={b.at ? when(b.at) : "–"}
+                // the device under the date: its name can be long (a watch's, one the person gave)
+                sub={NAMED.has(kind) ? sources?.find((s) => s.id === b.source_id)?.name : undefined}
                 value={
                   b.status === "review" ? (
                     <span className="text-amber-600">{t("waiting for you")}</span>
-                  ) : NAMED.has(kind) ? (
-                    sources?.find((s) => s.id === b.source_id)?.name
-                  ) : (
+                  ) : NAMED.has(kind) ? undefined : (
                     t("{{count}} measures", { count: b.metrics })
                   )
                 }

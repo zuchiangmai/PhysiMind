@@ -10,3 +10,34 @@
   --color-brand-primary: #0a7397;
   --color-brand-red: #d93a2b;
 }
+
+/* Names come from people and devices (a watch's name, a renamed source, an imported file) and can be any length, a
+   single word or no spaces at all. Text may break anywhere rather than push out of its box, which also lets every
+   flex item shrink to fit its row. */
+@layer base {
+  body {
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Konsta's large title holds one line (a fixed height): a longer one ran over the bar above and the page below. It
+   wraps instead, up to three lines, and the area grows with it (Konsta measures it on each render for the collapse
+   on scroll). `data-title` is TopBar's (App.tsx). */
+.k-navbar > div:has(> [data-title]) {
+  height: auto;
+  padding-block: 0.25rem;
+}
+.k-ios .k-navbar > div:has(> [data-title]) {
+  min-height: 3.25rem;
+}
+.k-material .k-navbar > div:has(> [data-title]) {
+  min-height: 5.5rem;
+}
+.k-navbar > div:has(> [data-title]) > [data-title] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  line-height: 1.15;
+  text-wrap: balance;
+}
