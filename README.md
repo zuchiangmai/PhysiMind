@@ -58,6 +58,9 @@ update check finds it: [docs/releases.md](docs/releases.md).
 - Xcode › Settings › Accounts is signed in to that team, with an Apple Distribution certificate (automatic signing
   makes one).
 - App Store Connect has an app with the bundle ID `com.zuchiangmai.health`.
+- `rustup component add llvm-tools` has been run once. Xcode 27 hides the Swift plugins' entry points in an
+  optimised build, and swift-rs needs `llvm-objcopy` to expose them again; without it a device build fails to link
+  with `Undefined symbols … _init_plugin_health_platform` (simulator debug builds don't show it).
 
 Then, with the version and the build number set ([docs/releases.md](docs/releases.md); every upload needs a new
 build number, a rebuild of the same version included):
