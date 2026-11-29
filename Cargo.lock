@@ -2877,6 +2877,7 @@ dependencies = [
  "health-ocr",
  "health-proto",
  "rusqlite",
+ "rustls",
  "serde",
  "serde_json",
  "tempfile",

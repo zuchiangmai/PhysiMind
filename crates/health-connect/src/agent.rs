@@ -93,8 +93,11 @@ fn unix_now() -> i64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
 }
 
+/// A listener's TLS settings (its certificate chain and key)
+pub type TlsConfig = Arc<rustls::ServerConfig>;
+
 /// The TLS side: TLS 1.2 and 1.3 with ring's algorithms (no process-wide default provider needed).
-pub fn tls_config(chain: Vec<CertificateDer<'static>>, key: PrivateKeyDer<'static>) -> Result<Arc<rustls::ServerConfig>, String> {
+pub fn tls_config(chain: Vec<CertificateDer<'static>>, key: PrivateKeyDer<'static>) -> Result<TlsConfig, String> {
     let cfg = rustls::ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
         .with_safe_default_protocol_versions()
         .map_err(|e| e.to_string())?
@@ -125,13 +128,37 @@ const REFUSED_DELAY: Duration = Duration::from_millis(500);
 /// Listening on some addresses until stopped (or dropped).
 pub struct Listener {
     stop: Arc<AtomicBool>,
+    threads: Mutex<Vec<std::thread::JoinHandle<()>>>,
     pub addrs: Vec<SocketAddr>,
 }
 
 impl Listener {
+    /// Stops accepting and waits until the listening sockets are closed (the same port can be taken again at once).
+    /// A request already in progress finishes on its own.
     pub fn stop(&self) {
         self.stop.store(true, Ordering::SeqCst);
+        for t in self.threads.lock().unwrap_or_else(|e| e.into_inner()).drain(..) {
+            let _ = t.join();
+        }
     }
+}
+
+/// This device's private IPv4 addresses on its local networks (Wi-Fi, a hotspot, Ethernet): never loopback, a
+/// cellular interface or a VPN, even when they carry a private address.
+pub fn private_ipv4() -> Vec<Ipv4Addr> {
+    const NOT_LAN: &[&str] = &["pdp_ip", "rmnet", "ccmni", "utun", "tun", "ipsec", "ppp", "wg", "awdl", "llw", "lo"];
+    let mut ips: Vec<Ipv4Addr> = if_addrs::get_if_addrs()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|i| !NOT_LAN.iter().any(|p| i.name.starts_with(p)))
+        .filter_map(|i| match i.ip() {
+            IpAddr::V4(ip) if ip.is_private() => Some(ip),
+            _ => None,
+        })
+        .collect();
+    ips.sort();
+    ips.dedup();
+    ips
 }
 
 impl Drop for Listener {
@@ -154,9 +181,10 @@ pub fn listen(ips: &[Ipv4Addr], port: u16, tls: Arc<rustls::ServerConfig>, d: Ar
         addrs.push(l.local_addr().map_err(|e| e.to_string())?);
         sockets.push(l);
     }
+    let mut threads = Vec::new();
     for l in sockets {
         let (stop, open, tls, d) = (stop.clone(), open.clone(), tls.clone(), d.clone());
-        std::thread::spawn(move || {
+        threads.push(std::thread::spawn(move || {
             while !stop.load(Ordering::SeqCst) {
                 match l.accept() {
                     Ok((s, peer)) => {
@@ -182,9 +210,9 @@ pub fn listen(ips: &[Ipv4Addr], port: u16, tls: Arc<rustls::ServerConfig>, d: Ar
                     Err(_) => std::thread::sleep(Duration::from_millis(100)),
                 }
             }
-        });
+        }));
     }
-    Ok(Listener { stop, addrs })
+    Ok(Listener { stop, threads: Mutex::new(threads), addrs })
 }
 
 /// One connection, one request, then closed.
@@ -399,6 +427,8 @@ mod tests {
         // another CA: the client refuses the phone
         assert!(ask(client(&new_ca().unwrap()), addr, &format!("POST /mcp HTTP/1.1\r\n{host}\r\nContent-Length: 0"), "").is_err());
         l.stop();
+        // stopped means closed: the port is free again at once
+        drop(TcpListener::bind(addr).expect("the port is free after stop"));
     }
 
     #[test]

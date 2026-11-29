@@ -56,6 +56,16 @@ pub struct State {
     /// or backed up (the web keeps it in its page scratch)
     #[serde(default, skip_serializing_if = "LabSelf::is_empty")]
     pub lab: LabSelf,
+    /// The CA behind a phone's agent interface (PEM certificate and key): this device only, never synced, backed
+    /// up or handed over with the account. A computer that trusts it pins its certificate.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_ca: Option<AgentCa>,
+}
+
+#[derive(Clone, Serialize, Deserialize, PartialEq)]
+pub struct AgentCa {
+    pub cert_pem: String,
+    pub key_pem: String,
 }
 
 /// What lab self-service keeps between visits. Each handle records the account and the profile it was made from:

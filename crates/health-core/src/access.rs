@@ -68,6 +68,10 @@ pub struct GrantSpec {
     /// Google's rules for that data ask (owner, 2026-11-28)
     #[serde(default)]
     pub system_health: bool,
+    /// Made by a phone's agent opening (read only, an hour at most): revoked when the opening ends, and at the next
+    /// start if the app stopped while it was open
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub opening: bool,
 }
 
 #[derive(Debug, Clone, Serialize, schemars::JsonSchema)]

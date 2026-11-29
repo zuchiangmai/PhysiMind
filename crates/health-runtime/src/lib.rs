@@ -5,6 +5,7 @@
 //! writer, network ops (the profile is locked only for their short steps), lab report recognition outside the lock,
 //! LAN sync, locking, panic containment and events.
 
+pub mod agent;
 pub mod backend;
 pub mod lan;
 pub mod ocr;
@@ -146,6 +147,9 @@ pub struct Runtime {
     /// How many times the profile has been locked: the `locked` event carries it, so a shell can tell a lock that
     /// came before its unlock from one after.
     locks: std::sync::atomic::AtomicU64,
+    /// A phone's agent interface while it is open (agent.rs)
+    opening: Mutex<Option<agent::Opening>>,
+    agent_serial: std::sync::atomic::AtomicU64,
 }
 
 /// Polls the app makes on its own: they must not count as the person using it.
@@ -171,6 +175,8 @@ impl Runtime {
             lan: OnceLock::new(),
             open_error: Mutex::new(None),
             locks: std::sync::atomic::AtomicU64::new(0),
+            opening: Mutex::new(None),
+            agent_serial: std::sync::atomic::AtomicU64::new(0),
         });
         let dir = rt.dir();
         if !dir.as_ref().is_some_and(|d| d.join("id").exists()) {
@@ -308,6 +314,7 @@ impl Runtime {
         }
         let keys = keys.unwrap_or(self.platform.keys.as_ref());
         let profile = Profile::open(&self.platform.data_dir, &self.platform.profile, keys, true, (self.platform.now_ms)())?;
+        agent::revoke_leftovers(&profile, (self.platform.now_ms)());
         *p = Some(profile);
         drop(p);
         self.touch();
@@ -319,6 +326,8 @@ impl Runtime {
     /// Closes the profile (the key goes with it) and forgets a link in progress.
     pub fn lock(&self) {
         let mut p = self.lock_profile();
+        // agents read only while the data is open: the opening ends with it (its grant revoked first)
+        self.end_opening(p.as_ref());
         if p.take().is_none() {
             return;
         }
@@ -392,6 +401,7 @@ impl Runtime {
             return Err(Error::new(Kind::Usage, "not_confirmed", "type DELETE"));
         }
         let mut p = self.lock_profile();
+        self.end_opening(p.as_ref());
         p.take();
         self.session.lock().unwrap_or_else(|e| e.into_inner()).clear();
         let wiped = health_core::profile::wipe(&self.platform.data_dir, &self.platform.profile);
@@ -501,6 +511,7 @@ impl Runtime {
         let keys = keys.unwrap_or(self.platform.keys.as_ref());
         match Profile::open(&self.platform.data_dir, &self.platform.profile, keys, true, (self.platform.now_ms)()) {
             Ok(profile) => {
+                agent::revoke_leftovers(&profile, (self.platform.now_ms)());
                 *p = Some(profile);
                 self.set_status(State::Ready, None);
             }
