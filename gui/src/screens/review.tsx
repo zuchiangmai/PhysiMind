@@ -3,7 +3,7 @@ import { type BatchDetail, type Grant, type MetricInfo, type OcrItem, op } from 
 import { day, resultText, unitLabel, when } from "../format";
 import { t } from "../i18n";
 import { nameOf } from "../names";
-import { Btn, card, Chevron, errText, Group, Heading, Item, MetricPicker, Problem, useOp } from "../ui";
+import { Btn, card, Chevron, errText, Group, Heading, Item, Loading, MetricPicker, Problem, useOp } from "../ui";
 import { justRead } from "./import";
 
 type OcrPick = { code?: string; new?: boolean; skip?: boolean; unit?: string };
@@ -245,6 +245,7 @@ export function Review() {
         ) : (
           <Problem text={msg.text} />
         ))}
+      {!items && !err && <Loading />}
       {items && !items.length && <p className="text-black/55 dark:text-white/55">{t("Nothing is waiting.")}</p>}
       {[...(items ?? [])].sort((a, b) => Number(b.import_id === justRead) - Number(a.import_id === justRead)).map((b) => {
         if (b.candidates?.kind === "ocr")

@@ -3,7 +3,7 @@ import { codeTarget, isMobile, onSync, op, scanCode } from "../api";
 import { when } from "../format";
 import { t } from "../i18n";
 import { back as goBack, go as nav } from "../router";
-import { Btn, card, errText, Group, Heading, Icon, type Page, Problem, Screen, Sheet, SwitchRow, type SyncShown, useOp } from "../ui";
+import { Btn, card, errText, Group, Heading, Icon, Loading, type Page, Problem, Screen, Sheet, SwitchRow, type SyncShown, useOp } from "../ui";
 
 type AccountInfo = { id: string; registered: boolean; identity?: string; drops: number };
 
@@ -463,7 +463,7 @@ type LinkEntry = { id: string; dir: "gave" | "got"; at: number; check: string };
 /** Connection history (owner, 2026-11-22: a local record of the links this device completed; list only, as the
  *  web's 连接记录). Newest first, after this device itself. */
 function LinkHistoryList({ history }: { history?: { state: "ok"; entries: LinkEntry[] } | { state: "unreadable" } }) {
-  if (!history) return null;
+  if (!history) return <Loading />;
   return (
     <>
       <Group aria-label={t("Connection history")}>
@@ -624,6 +624,7 @@ function SyncPage() {
         </div>
       )}
       {live?.clock_off && <p className="mb-4 rounded-2xl bg-amber-500/15 px-4 py-3 text-[15px]">{t("This computer's clock is off by more than 2 minutes, so other devices can't be reached.")}</p>}
+      {!st && !err && <Loading />}
       {st && (
         <Group>
           <SwitchRow

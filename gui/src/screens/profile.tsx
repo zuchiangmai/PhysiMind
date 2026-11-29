@@ -3,7 +3,7 @@ import { op, type Point } from "../api";
 import { locale as i18nLocale, t } from "../i18n";
 import { BirthWheels, isTouch } from "../pickers";
 import { back as goBack, go as nav } from "../router";
-import { birthLabel, Btn, errText, Failed, Group, Heading, Item, parseNumber, type Personal, Problem, sexLabel, useOp } from "../ui";
+import { birthLabel, Btn, errText, Failed, Group, Heading, Item, Loading, parseNumber, type Personal, Problem, sexLabel, useOp } from "../ui";
 
 const HEIGHT = "loinc:8302-2";
 
@@ -17,7 +17,7 @@ export function ProfilePage({ want }: { want?: string }) {
   const edit = (["sex", "birth", "height", "weight"] as const).find((f) => f === want);
   const setEdit = (f: ProfileField) => nav(`profile/${f}`);
   // the form starts from what is saved: not before it's known (an address opened directly)
-  if (edit && !me) return meErr ? <Failed text={meErr} retry={reloadMe} /> : <section aria-busy="true" />;
+  if (edit && !me) return meErr ? <Failed text={meErr} retry={reloadMe} /> : <Loading />;
   if (edit && me)
     return (
       <ProfileEdit

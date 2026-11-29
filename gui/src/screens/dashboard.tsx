@@ -5,7 +5,7 @@ import { ago, asDuration, day, dayMs, GROUPS, HOME_GROUPS, num, shortDate, shown
 import { t } from "../i18n";
 import { KEY, nameOf } from "../names";
 import { go as nav } from "../router";
-import { Btn, C, Callout, DAY, fdBest, fdStart, figure, fixed, Flag, Group, GroupIcon, Heading, Icon, IconDot, MOD, type Page, Problem, Row, Screen, SearchPill, sourceLabel, TINT, toPts, useOp } from "../ui";
+import { Btn, C, Callout, DAY, fdBest, fdStart, figure, fixed, Flag, Group, GroupIcon, Heading, Icon, IconDot, Loading, MOD, type Page, Problem, Row, Screen, SearchPill, sourceLabel, TINT, toPts, useOp } from "../ui";
 import { FdReport, SecaReport } from "./reports";
 import { ScanButton } from "./scan";
 import { usePage } from "../page";
@@ -251,11 +251,11 @@ export function Readings({
     };
   }, [latest, onSection, page]);
   if (err) return <Problem text={err} />;
-  if (!latest) return <section aria-busy="true" aria-label={t("Loading your readings…")} />;
+  if (!latest) return <Loading label={t("Loading your readings…")} />;
   // the lab devices' reports, each a screen of its own (#/report/seca, #/report/forcedecks)
-  if (want === "seca") return <Screen title={t("Body composition")}>{scans && <SecaReport scans={scans} />}</Screen>;
+  if (want === "seca") return <Screen title={t("Body composition")}>{scans ? <SecaReport scans={scans} /> : <Loading />}</Screen>;
   if (want === "forcedecks")
-    return <Screen title={t("VALD ForceDecks tests")}>{fd && <FdReport sessions={fd} names={Object.fromEntries(latest.map((p) => [p.metric, p.name]))} />}</Screen>;
+    return <Screen title={t("VALD ForceDecks tests")}>{fd ? <FdReport sessions={fd} names={Object.fromEntries(latest.map((p) => [p.metric, p.name]))} /> : <Loading />}</Screen>;
   if (!latest.length) return <Start start={start} />;
   const needle = q.trim().toLowerCase();
   const match = (p: Point) => !needle || nameOf(p.metric, p.name).toLowerCase().includes(needle) || p.name.toLowerCase().includes(needle);

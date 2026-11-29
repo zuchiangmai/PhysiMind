@@ -5,7 +5,7 @@ import { DailyChart } from "../charts";
 import { asDuration, dateIn, dayMs, dayUnit, isLabGroup, num, PER_MS_UNITS, shown, when } from "../format";
 import { t, tk } from "../i18n";
 import { nameOf } from "../names";
-import { Btn, DAY, Flag, Heading, MetricPicker, sourceLabel, toPts, useOp } from "../ui";
+import { Btn, DAY, Flag, Heading, Loading, MetricPicker, Problem, sourceLabel, toPts, useOp } from "../ui";
 
 const RANGES = [
   { label: tk("30 days"), days: 30 },
@@ -17,7 +17,7 @@ const RANGES = [
 export function Record({ code, pick }: { code?: string; pick: (c: string) => void }) {
   // the shortest range with enough days to show a shape; the person can still choose
   const [range, setRange] = useState<number | null>(null);
-  const [info] = useOp(() => (code ? op<MetricInfo>("metric.show", { code }) : Promise.resolve(undefined)), [code]);
+  const [info, infoErr] = useOp(() => (code ? op<MetricInfo>("metric.show", { code }) : Promise.resolve(undefined)), [code]);
   const [allDays] = useOp(() => (code ? op<Day[]>("daily.query", { metric: code }) : Promise.resolve([] as Day[])), [code]);
   // the newest 10 entries show; "Show all" asks for the rest
   const [allEntries, setAllEntries] = useState(false);
@@ -68,6 +68,9 @@ export function Record({ code, pick }: { code?: string; pick: (c: string) => voi
   const sourceName = (id: number) => {
     return sourceLabel(sources?.find((s) => s.id === id));
   };
+  // the measure, its days and its latest entries all here before the page shows (not its code as the title and
+  // empty figures meanwhile)
+  if (!info || !allDays || !points) return infoErr ? <Problem text={infoErr} /> : <Loading />;
   return (
     <section className="[&_h3]:mt-6">
       <Heading>{info ? nameOf(info.code, info.name) : code}</Heading>

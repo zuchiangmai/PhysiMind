@@ -5,7 +5,7 @@ import { t } from "../i18n";
 import { LabSelfService } from "../lab";
 import { nameOf } from "../names";
 import { back as goBack, handTo, go as nav } from "../router";
-import { Btn, card, Chevron, Copy, errText, Group, GroupIcon, Heading, Icon, type Page, PasswordField, Problem, Row, rowBg, Screen, useOp, WebLink, type WhoopStatus } from "../ui";
+import { Btn, card, Chevron, Copy, errText, Group, GroupIcon, Heading, Icon, Loading, type Page, PasswordField, Problem, Row, rowBg, Screen, useOp, WebLink, type WhoopStatus } from "../ui";
 import { LabResults, pollFast } from "./account";
 import { Enter } from "./add";
 import { Import } from "./import";
@@ -207,6 +207,8 @@ function Sources({ go, path: [kind, id] }: { go: (p: Page) => void; path: string
         }}
       />
     );
+  // the imports not here yet: loading, not "no imports"
+  if (kind && !batches) return err ? <Problem text={err} /> : <Loading />;
   if (kind) {
     const list = kinds.get(kind) ?? [];
     const whole = WHOLE_ONLY.has(kind);
@@ -272,6 +274,7 @@ function Sources({ go, path: [kind, id] }: { go: (p: Page) => void; path: string
       <Heading>{t("Manage data")}</Heading>
       {status}
       <Problem text={err} />
+      {!batches && !err && <Loading />}
       {batches && !batches.length && <p className="text-black/55 dark:text-white/55">{t("No imports yet.")}</p>}
       {ordered.length > 0 && (
         <>
@@ -350,6 +353,8 @@ function ImportView({ b, kind, device, go, erased }: { b: Batch; kind: string; d
             {t("Check it")}
           </Btn>
         </p>
+      ) : !d ? (
+        !err && <Loading />
       ) : (
         d && (
           <>
@@ -444,7 +449,7 @@ function WhoopConnect() {
       const r = await op<{ written: number }>("whoop.sync", { force: true });
       setNote(r.written ? t("{{count}} new readings from WHOOP.", { count: r.written }) : t("No new WHOOP data."));
     });
-  if (!st) return null;
+  if (!st) return err ? <Problem text={err} /> : <Loading />;
   return (
     <div className={`${card} flex flex-col gap-3`}>
       {st.state === "connected" ? (

@@ -11,7 +11,7 @@ import { when } from "./format";
 import { t } from "./i18n";
 import { BirthWheels, isTouch } from "./pickers";
 import { go } from "./router";
-import { Btn, card, Heading } from "./ui";
+import { Btn, card, Heading, Loading } from "./ui";
 import { usePage } from "./page";
 
 type Kind = { kind: "seca" | "forcedecks" | "lab"; name: string; state?: string; since?: number };
@@ -144,7 +144,7 @@ export function LabSelfService({
       </section>
     );
   if (device?.page === "d") return <ShortCode device={device.id} errText={errText} pollFast={pollFast} />;
-  if (device?.page === "s" && !kind) return err ? <Problem text={err} /> : <p aria-busy="true" />;
+  if (device?.page === "s" && !kind) return err ? <Problem text={err} /> : <Loading label={t("Opening…")} />;
   if (device && kind?.kind === "seca") return <SecaSelf device={device.id} errText={errText} showResults={showResults} />;
   if (device && kind?.kind === "forcedecks") return <FdSelf device={device.id} kind={kind} errText={errText} showResults={showResults} />;
   if (device) return <ShortCode device={device.id} errText={errText} pollFast={pollFast} />;
@@ -426,7 +426,7 @@ function SecaSelf({ device, errText, showResults }: { device: string; errText: F
       <Heading>{t("Body composition")}</Heading>
       <p className="text-[13px] text-black/55 dark:text-white/55">seca mBCA Pro</p>
       <DevicePhoto kind="seca" />
-      {st.s === "loading" && <p className="mb-5 max-w-prose text-[15px] text-black/55 dark:text-white/55">{t("Opening…")}</p>}
+      {st.s === "loading" && <Loading label={t("Opening…")} />}
       {st.s === "registering" && (
         <div className="mb-4 rounded-2xl bg-amber-500/15 px-4 py-3 text-[15px]" role="status">
           <p>{t("Registering, one moment…")}</p>
@@ -653,7 +653,7 @@ function FdSelf({ device, kind, errText, showResults }: { device: string; kind: 
       <Heading>{t("VALD ForceDecks self-service")}</Heading>
       <DevicePhoto kind="forcedecks" />
       {devState === "unavailable" && <p className="text-[15px] text-brand-red">{t("The device is offline for now: please ask the staff for help.")}</p>}
-      {st.s === "loading" && <p className="mb-5 max-w-prose text-[15px] text-black/55 dark:text-white/55">{t("Opening…")}</p>}
+      {st.s === "loading" && <Loading label={t("Opening…")} />}
       {st.s === "form" && (
         <form
           className="flex flex-col gap-3"

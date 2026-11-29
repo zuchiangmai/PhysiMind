@@ -1,6 +1,6 @@
 // The UI's building blocks on Konsta UI (owner, 2026-11-27: Konsta only, no custom CSS for now): the look chosen,
 // buttons, grouped lists and cards, so every screen draws them the same way.
-import { Button, Navbar, NavbarBackLink, Page as KPage, Popup, Toggle } from "konsta/react";
+import { Button, Navbar, NavbarBackLink, Page as KPage, Popup, Preloader, Toggle } from "konsta/react";
 import { type ComponentProps, createContext, type ReactNode, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { type Day, type FdSession, inBackground, inBackgroundNow, isAndroid, type Measurement, type Metric, onChange, op, openLink, OpError, type Point, type Source } from "./api";
@@ -603,6 +603,27 @@ export function Problem({ text }: { text?: string }) {
       {human(text)}
     </p>
   ) : null;
+}
+
+/** What a screen shows while what it shows is on its way: Konsta's spinner and a word, in the middle of the screen,
+ *  never an empty state ("No imports yet") before the answer says so. Only after a moment, so a quick answer doesn't
+ *  flash it. */
+export function Loading({ label }: { label?: string }) {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const id = window.setTimeout(() => setShown(true), 300);
+    return () => window.clearTimeout(id);
+  }, []);
+  return (
+    <div className="flex min-h-[45vh] flex-col items-center justify-center gap-3" role="status" aria-busy="true" aria-label={label ?? t("Loading…")}>
+      {shown && (
+        <>
+          <Preloader />
+          <p className="text-[15px] text-black/55 dark:text-white/55">{label ?? t("Loading…")}</p>
+        </>
+      )}
+    </div>
+  );
 }
 
 /** A screen that couldn't load what it shows: why, and a second try. */

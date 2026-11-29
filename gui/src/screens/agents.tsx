@@ -4,7 +4,7 @@ import { agentClients, type Audit, connectAgent, corePath, type Grant, inBackgro
 import { ago, groupLabel, GROUPS, when } from "../format";
 import { locale as i18nLocale, t, tk } from "../i18n";
 import { backBy, handTo, go as nav } from "../router";
-import { Btn, card, Copy, DAY, errText, Group, GroupIcon, Heading, Item, Problem, SwitchRow, useOp, writeText } from "../ui";
+import { Btn, card, Copy, DAY, errText, Group, GroupIcon, Heading, Item, Loading, Problem, SwitchRow, useOp, writeText } from "../ui";
 import { useHanded, usePage } from "../page";
 
 /** A card's title, with one button that turns every switch in it on (or, when all are on, off). */
@@ -335,7 +335,9 @@ export function Agents({ want, path }: { want?: string; path?: string[] }) {
       {made && <ConnectSteps client={made.client} token={made.token} bin={bin} found={found.includes(made.client.id)} done={() => setMade(undefined)} />}
       <h3 className="mt-6 mb-2 px-4 text-[13px] font-semibold text-black/55 dark:text-white/55">{t("Current access")}</h3>
       <Problem text={err} />
-      {grants && !grants.length ? (
+      {!grants && !err ? (
+        <Loading />
+      ) : grants && !grants.length ? (
         <p className="text-black/55 dark:text-white/55">{t("No app has access yet.")}</p>
       ) : (
         <Group>
