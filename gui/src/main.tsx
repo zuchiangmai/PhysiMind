@@ -17,7 +17,11 @@ document.body.classList.add("h-full", "overflow-hidden", "overscroll-none");
  *  Dynamic Island, the home indicator). Dark mode is `.dark` on an ancestor, which Konsta's App doesn't set. */
 function Root() {
   const { theme, dark } = useAppearance();
-  useEffect(() => void root.classList.toggle("dark", dark), [dark]);
+  useEffect(() => {
+    root.classList.toggle("dark", dark);
+    // the page behind the app (index.html starts it light), dark with a dark look
+    root.style.background = dark ? "#000" : "#f2f2f7";
+  }, [dark]);
   return (
     <KonstaApp theme={theme} dark={dark} safeAreas>
       <App />

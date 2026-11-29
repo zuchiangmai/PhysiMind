@@ -24,16 +24,18 @@ function useDark(): boolean {
   return dark;
 }
 
-/** How the app looks (More › Appearance): the platform's own look and the system's dark mode, or one chosen to
- *  review the other on the same device. Remembered on this device (a convenience: may be unavailable). */
+/** How the app looks (More › Appearance): iOS's light look unless the person chooses another (owner, 2026-11-29),
+ *  "auto" being the platform's own look and the system's dark mode. Remembered on this device (a convenience: may be
+ *  unavailable). */
 export type Look = "auto" | "ios-light" | "ios-dark" | "material-light" | "material-dark";
 const LOOKS: Look[] = ["auto", "ios-light", "ios-dark", "material-light", "material-dark"];
+const DEFAULT_LOOK: Look = "ios-light";
 let look: Look = (() => {
   try {
     const v = localStorage.getItem("look") as Look | null;
-    return v && LOOKS.includes(v) ? v : "auto";
+    return v && LOOKS.includes(v) ? v : DEFAULT_LOOK;
   } catch {
-    return "auto";
+    return DEFAULT_LOOK;
   }
 })();
 const lookSubs = new Set<() => void>();

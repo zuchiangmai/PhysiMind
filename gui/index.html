@@ -5,8 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost" />
     <title>PhysiMind</title>
-    <!-- the app's background from the first frame (before the script draws anything), not a blank white page -->
-    <style>html{background:#f2f2f7}@media (prefers-color-scheme:dark){html{background:#000}}</style>
+    <!-- the app's background from the first frame (before the script draws anything), not a blank white page: iOS's
+         light one, the look unless the person chose another (main.tsx then sets theirs) -->
+    <style>html{background:#f2f2f7}</style>
   </head>
   <body>
     <div id="root"></div>

@@ -222,7 +222,8 @@ export function App() {
     return () => document.removeEventListener("visibilitychange", shown);
   }, [locked, autoUnlock]);
   // the dashboard's background, fetched while the data opens
-  useEffect(() => void Object.assign(new Image(), { src: matchMedia("(prefers-color-scheme: dark)").matches ? meadowDark : meadowLight }), []);
+  const { dark: darkLook } = useAppearance();
+  useEffect(() => void Object.assign(new Image(), { src: darkLook ? meadowDark : meadowLight }), []);
   if (locked && !isMobile) return <Unlock done={reload} />;
   if (core.need_init || err?.includes("no_profile")) return <FirstRun done={reload} />;
   if (starting || locked || (!status && !err))
