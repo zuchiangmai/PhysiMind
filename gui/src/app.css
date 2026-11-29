@@ -18,6 +18,20 @@
   body {
     overflow-wrap: anywhere;
   }
+  /* iOS gives a date or time field its native control's minimum width (169px for a date and time), wider than
+     `w-full` on a phone: the page then overflows and the whole screen drags sideways. Without the native look the
+     field takes the width it is given (it still opens the system's picker); the value stays at the start, as the
+     other fields' text. `-webkit-touch-callout` is iOS's alone, so a computer's date pickers keep their look. */
+  @supports (-webkit-touch-callout: none) {
+    input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]) {
+      -webkit-appearance: none;
+      appearance: none;
+      min-width: 0;
+    }
+    ::-webkit-date-and-time-value {
+      text-align: start;
+    }
+  }
 }
 
 /* Konsta's large title holds one line (a fixed height): a longer one ran over the bar above and the page below. It
