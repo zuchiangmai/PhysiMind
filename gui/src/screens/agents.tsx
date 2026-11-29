@@ -1,8 +1,25 @@
 import { useEffect, useState } from "react";
 import { type Client, CLIENTS } from "../agents";
-import { agentClients, type Audit, connectAgent, corePath, type Grant, inBackground, isDesktop, op } from "../api";
+import {
+  agentClients,
+  agentClose,
+  type AgentOpened,
+  agentOpen,
+  agentShareCa,
+  agentStatus,
+  type Audit,
+  connectAgent,
+  corePath,
+  type Grant,
+  inBackground,
+  isDesktop,
+  isMobile,
+  onAgent,
+  op,
+  OpError,
+} from "../api";
 import { ago, groupLabel, GROUPS, when } from "../format";
-import { locale as i18nLocale, t, tk } from "../i18n";
+import { locale as i18nLocale, lang, t, tk } from "../i18n";
 import { backBy, handTo, go as nav } from "../router";
 import { Btn, card, Copy, DAY, errText, Group, GroupIcon, Heading, Item, Loading, Problem, SwitchRow, useOp, writeText } from "../ui";
 import { useHanded, usePage } from "../page";
@@ -127,7 +144,11 @@ function LastUsed({ id }: { id: number }) {
   return <span className="text-[13px] text-black/55 dark:text-white/55">{last[0] ? t("last used {{when}}", { when: ago(last[0].at) }) : t("not used yet")}</span>;
 }
 
-export function Agents({ want, path }: { want?: string; path?: string[] }) {
+export function Agents(props: { want?: string; path?: string[] }) {
+  return isMobile ? <PhoneAgents /> : <ComputerAgents {...props} />;
+}
+
+function ComputerAgents({ want, path }: { want?: string; path?: string[] }) {
   const [grants, err, reload] = useOp(() => op<Grant[]>("grant.list"), []);
   const [found, setFound] = useState<string[]>([]);
   // connecting is two screens: the apps (#/agents/connect), then what the one chosen may use (…/connect/claude)
@@ -417,5 +438,247 @@ function AuditLog() {
         </tbody>
       </table>
     </div>
+  );
+}
+
+const CA_FILE = "physimind-agent-ca.pem";
+const muted = "text-[13px] text-black/55 dark:text-white/55";
+
+/** A step with something to copy */
+function Code({ text }: { text: string }) {
+  return (
+    <div className="mt-1.5 flex flex-col items-end gap-1.5">
+      <pre className="w-full overflow-x-auto rounded-xl bg-black/5 p-3 font-mono text-xs whitespace-pre dark:bg-white/10">{text}</pre>
+      <Copy text={text} label={t("Copy")} small />
+    </div>
+  );
+}
+
+/** How a computer's agent app reaches this phone: the certificate, then Claude Code or an app that runs MCP servers
+ *  as commands (Claude Desktop and others, through mcp-remote). */
+function PhoneConnect({ url, token }: { url: string; token: string }) {
+  const [err, setErr] = useState<string>();
+  const code = `claude mcp add --transport http physimind ${url} --header "Authorization: Bearer ${token}"`;
+  const start = `NODE_EXTRA_CA_CERTS=~/Downloads/${CA_FILE} claude`;
+  const desktop = JSON.stringify(
+    {
+      mcpServers: {
+        physimind: {
+          command: "npx",
+          args: ["-y", "mcp-remote", url, "--header", "Authorization:${PHYSIMIND_AUTH}"],
+          env: { PHYSIMIND_AUTH: `Bearer ${token}`, NODE_EXTRA_CA_CERTS: `/Users/you/Downloads/${CA_FILE}` },
+        },
+      },
+    },
+    null,
+    2,
+  );
+  return (
+    <div className="mb-4 rounded-2xl bg-amber-500/15 px-4 py-3 text-[15px]" role="status">
+      <h3 className="mb-2 text-[17px] font-semibold">{t("Connect an app on your computer")}</h3>
+      <ol className="list-decimal ps-5 leading-relaxed [&_li+li]:mt-3">
+        <li>
+          {t("Send this phone's certificate to the computer (AirDrop puts it in Downloads). The computer then knows it is really this phone.")}
+          <div className="mt-1.5">
+            <Btn type="button" small onClick={() => agentShareCa().catch((e) => setErr(errText(e)))}>
+              {t("Share the certificate")}
+            </Btn>
+          </div>
+          <Problem text={err} />
+        </li>
+        <li>
+          {t("Claude Code: add PhysiMind in a terminal, then start Claude Code from a terminal with the certificate:")}
+          <Code text={code} />
+          <Code text={start} />
+        </li>
+        <li>
+          {t("Claude Desktop and other apps that start MCP servers themselves: add this to their settings file (Claude Desktop: claude_desktop_config.json), with the certificate's full path. It needs Node.js.")}
+          <Code text={desktop} />
+        </li>
+      </ol>
+      <p className={muted}>{t("The token is shown only now. Anyone on this Wi-Fi who has it can read what you chose until the access ends, so share it only with your own apps.")}</p>
+    </div>
+  );
+}
+
+/** A phone lets the agent apps on its Wi-Fi read for a while (15 minutes or an hour), reading only. */
+function PhoneAgents() {
+  const [st, err, reload] = useOp(agentStatus, []);
+  useEffect(() => onAgent(reload), [reload]);
+  const [groups, setGroups] = useState<string[]>(GROUPS.filter((g) => !g.sensitive && g.key !== "derived").map((g) => g.key));
+  const [detail, setDetail] = useState(false);
+  const [reports, setReports] = useState(false);
+  const [profile, setProfile] = useState(false);
+  const [systemHealth, setSystemHealth] = useState(false);
+  const [days, setDays] = useState(90);
+  const [minutes, setMinutes] = useState(15);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string>();
+  // the token exists only in this answer (shown once)
+  const [opened, setOpened] = useState<AgentOpened>();
+  // the minutes left, counted again every few seconds
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const i = setInterval(() => tick((n) => n + 1), 5_000);
+    return () => clearInterval(i);
+  }, []);
+  const toggle = (k: string) => setGroups((g) => (g.includes(k) ? g.filter((x) => x !== k) : [...g, k]));
+  const open = async () => {
+    setMsg(undefined);
+    setBusy(true);
+    try {
+      const r = await agentOpen(
+        { groups, detail, reports, profile, system_health: systemHealth, window: days ? { last_days: days } : "all", minutes },
+        lang(),
+      );
+      setOpened(r);
+      reload();
+    } catch (e) {
+      if (!(e instanceof OpError && e.code === "cancelled")) setMsg(e instanceof OpError && e.code === "no_wifi" ? t("Connect this phone to Wi-Fi first.") : errText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const close = async () => {
+    await agentClose().catch(() => {});
+    setOpened(undefined);
+    reload();
+  };
+  if (!st && !err) return <Loading />;
+  const live = st?.open;
+  const left = live && st?.until_ms ? Math.max(1, Math.ceil((st.until_ms - Date.now()) / 60_000)) : 0;
+  return (
+    <section className="mx-auto w-full max-w-3xl">
+      <Heading>{t("Agent access")}</Heading>
+      <p className="mb-5 max-w-prose text-[15px] text-black/55 dark:text-white/55">
+        {t("Let AI apps on the same Wi-Fi, such as Claude Code on your computer, read your data for a while. Reading only: they can't change or delete anything.")}
+      </p>
+      <Problem text={err} />
+      {live && st ? (
+        <>
+          {opened && <PhoneConnect url={opened.urls[0]!} token={opened.token} />}
+          <div className={card}>
+            <h3 className="mb-1 text-[17px] font-semibold">{t("Open for {{count}} more minutes", { count: left })}</h3>
+            <p className={muted}>
+              {st.paused
+                ? st.error
+                  ? t("Not answering: {{why}}", { why: st.error })
+                  : t("Paused while PhysiMind is in the background. Keep it open on screen while the app reads.")
+                : t("Keep PhysiMind open on screen while the app reads; the screen stays on until the access ends.")}
+            </p>
+            <ul className="mt-3 flex flex-col gap-1.5">
+              {(st.urls ?? []).map((u) => (
+                <li key={u} className="flex items-center gap-2">
+                  <code className="min-w-0 flex-1 truncate font-mono text-sm">{u}</code>
+                  <Copy text={u} label={t("Copy")} small />
+                </li>
+              ))}
+            </ul>
+            {!opened && <p className={`mt-3 ${muted}`}>{t("The token was shown when you opened access. To connect another app, close and open again.")}</p>}
+            {st.refused ? <p className="mt-3 text-[15px] text-amber-600">{t("{{count}} requests without the right token were turned away.", { count: st.refused })}</p> : null}
+            <Btn type="button" danger className="mt-4 w-full!" onClick={close}>
+              {t("Close access now")}
+            </Btn>
+          </div>
+          <div className={card}>
+            <h3 className="mb-2 text-[17px] font-semibold">{t("Read so far")}</h3>
+            {!st.reads?.length ? (
+              <p className="text-black/55 dark:text-white/55">{t("Nothing yet.")}</p>
+            ) : (
+              <table className="w-full text-sm">
+                <tbody>
+                  {st.reads.map((a: Audit, i) => (
+                    <tr key={`${a.at}-${i}`}>
+                      <td className="px-2 py-1.5 align-top">{when(a.at)}</td>
+                      <td className="px-2 py-1.5 align-top">{a.op}</td>
+                      <td className="font-semibold tabular-nums">{a.denied ? <span className="text-amber-600">{t("refused")}</span> : t("{{count}} rows", { count: a.rows })}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </>
+      ) : (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            open();
+          }}
+        >
+          <CardHead
+            title={t("Health data")}
+            on={GROUPS.filter((g) => g.key !== "derived").every((g) => groups.includes(g.key))}
+            set={(on) => setGroups(on ? GROUPS.filter((g) => g.key !== "derived").map((g) => g.key) : [])}
+          />
+          <Group>
+            {GROUPS.filter((g) => g.key !== "derived").map((g) => (
+              <SwitchRow key={g.key} icon={<GroupIcon k={g.key} />} label={t(g.label)} on={groups.includes(g.key)} set={() => toggle(g.key)} />
+            ))}
+          </Group>
+          <h4 className="mt-6 mb-2 px-4 text-[13px] font-semibold text-black/55 dark:text-white/55">{t("Detail")}</h4>
+          <Group>
+            <SwitchRow label={t("Individual entries")} sub={t("Otherwise one summary per day")} on={detail} set={setDetail} />
+            <SwitchRow label={t("Full lab report text")} sub={t("Every item on the report, including categories that are off")} on={reports} set={setReports} />
+            <SwitchRow label={t("Age and sex")} sub={t("From your profile; never your birth month")} on={profile} set={setProfile} />
+          </Group>
+          <Group>
+            <SwitchRow
+              label={t("Apple Health and Health Connect")}
+              sub={t("Data from your phone's health app, such as steps, heart rate and sleep, and results worked out from it. Turn on only if you want this app to have it.")}
+              on={systemHealth}
+              set={setSystemHealth}
+            />
+          </Group>
+          <h4 className="mt-6 mb-2 px-4 text-[13px] font-semibold text-black/55 dark:text-white/55">{t("Time")}</h4>
+          <Group>
+            <li className="flex flex-wrap items-center gap-3 px-4 py-3">
+              <span className="me-auto" id="phone-back">
+                <strong>{t("Data from the last")}</strong>
+              </span>
+              <span className="inline-flex rounded-[9px] bg-black/5 p-0.5 dark:bg-white/10" role="group" aria-labelledby="phone-back">
+                {(
+                  [
+                    [30, t("30 days")],
+                    [90, t("90 days")],
+                    [365, t("1 year")],
+                    [0, t("All")],
+                  ] as const
+                ).map(([d, l]) => (
+                  <Btn key={d} type="button" aria-pressed={days === d} onClick={() => setDays(d)}>
+                    {l}
+                  </Btn>
+                ))}
+              </span>
+            </li>
+            <li className="flex flex-wrap items-center gap-3 px-4 py-3">
+              <span className="me-auto" id="phone-for">
+                <strong>{t("Open for")}</strong>
+              </span>
+              <span className="inline-flex rounded-[9px] bg-black/5 p-0.5 dark:bg-white/10" role="group" aria-labelledby="phone-for">
+                {(
+                  [
+                    [15, t("15 minutes")],
+                    [60, t("1 hour")],
+                  ] as const
+                ).map(([m, l]) => (
+                  <Btn key={m} type="button" aria-pressed={minutes === m} onClick={() => setMinutes(m)}>
+                    {l}
+                  </Btn>
+                ))}
+              </span>
+            </li>
+          </Group>
+          <p className={`mt-1 mb-4 px-4 ${muted}`}>
+            {t("Only on this Wi-Fi, and only while PhysiMind is open on screen. Guest and office networks often keep devices apart; then the computer can't reach the phone.")}
+          </p>
+          <Problem text={msg} />
+          <Btn type="submit" primary className="mt-2 w-full!" disabled={busy || !groups.length}>
+            {t("Open access…")}
+          </Btn>
+          {st?.fingerprint && <p className={`mt-4 px-4 break-all ${muted}`}>{t("This phone's certificate: {{fp}}", { fp: st.fingerprint.match(/.{1,4}/g)!.join(" ") })}</p>}
+        </form>
+      )}
+    </section>
   );
 }

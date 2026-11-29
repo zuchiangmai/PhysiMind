@@ -78,5 +78,9 @@
  "{{count}} people are waiting for results ahead of you: please measure in turn._one": "{{count}} person is waiting for results ahead of you: please measure in turn.",
  "{{count}} people are waiting for results ahead of you: please measure in turn._other": "{{count}} people are waiting for results ahead of you: please measure in turn.",
  "{{count}} new readings._one": "{{count}} new reading.",
- "{{count}} new readings._other": "{{count}} new readings."
+ "{{count}} new readings._other": "{{count}} new readings.",
+ "Open for {{count}} more minutes_one": "Open for {{count}} more minute",
+ "Open for {{count}} more minutes_other": "Open for {{count}} more minutes",
+ "{{count}} requests without the right token were turned away._one": "{{count}} request without the right token was turned away.",
+ "{{count}} requests without the right token were turned away._other": "{{count}} requests without the right token were turned away."
 }

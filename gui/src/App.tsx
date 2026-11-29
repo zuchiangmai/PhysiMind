@@ -607,13 +607,11 @@ function Shell({ status }: { status?: Status }) {
             {deviceItem("history", t("Connection history"), "list")}
           </ul>
         </div>
-        {/* agent apps on this computer; a phone opens its own LAN interface to agents instead (later) */}
-        {!isMobile && (
-          <div>
-            <p className={railHead}>{t("Sharing")}</p>
-            <ul className="flex flex-col gap-0.5">{navItem(PAGES[5]!, hint("agents"))}</ul>
-          </div>
-        )}
+        {/* agent apps on this computer; on an iPad, the agents on its Wi-Fi (screens/agents.tsx) */}
+        <div>
+          <p className={railHead}>{t("Sharing")}</p>
+          <ul className="flex flex-col gap-0.5">{navItem(PAGES[5]!, hint("agents"))}</ul>
+        </div>
         <ul className="flex flex-col gap-0.5">{navItem(PAGES[6]!, hint("about"))}</ul>
         <div className="mt-auto grid gap-2 px-2 text-xs">
           <Totals status={status} />

@@ -129,8 +129,8 @@ export function More({ go, status }: { go: (p: Page, want?: string) => void; sta
         {row("#5e35b1", <Icon k="link" />, t("Connect another device"), "account", "connect")}
         {row("#3949ab", <Icon k="list" />, t("Connection history"), "account", "history")}
       </Group>
-      {/* agent apps on this computer (a narrow desktop window) */}
-      {!isMobile && <Group title={t("Sharing")}>{row("#546e7a", <Icon k="agents" />, t("Agent access"), "agents")}</Group>}
+      {/* agent apps on this computer (a narrow desktop window); on a phone, the agents on its Wi-Fi */}
+      <Group title={t("Sharing")}>{row("#546e7a", <Icon k="agents" />, t("Agent access"), "agents", undefined, isMobile ? t("For AI apps on this Wi-Fi, for a while") : undefined)}</Group>
       <Group title={t("About")}>
         {row("#00897b", <Icon k="shield" />, t("Privacy"), "about", "privacy", isMobile ? t("Your data is stored encrypted on this device") : t("Your data is stored encrypted on this computer"))}
         {row("#757575", <Icon k="scale" />, t("Open-source licenses"), "about", "licenses")}

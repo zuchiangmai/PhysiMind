@@ -497,3 +497,49 @@ export async function checkUpdate(): Promise<AppUpdate> {
 export function openUpdate(url: string): void {
   invoke("open_update", { url }).catch(() => {});
 }
+
+/** A phone's agent interface (health-runtime agent.rs): opened for a while, reading only. */
+export type AgentSpec = {
+  groups: string[];
+  detail: boolean;
+  window: Grant["window"];
+  reports: boolean;
+  profile: boolean;
+  system_health: boolean;
+  minutes: number;
+};
+export type AgentOpened = { token: string; until_ms: number; urls: string[]; ca_pem: string; fingerprint: string };
+export type AgentStatus = {
+  open: boolean;
+  port: number;
+  ca_pem?: string | null;
+  fingerprint?: string | null;
+  until_ms?: number;
+  paused?: boolean;
+  error?: string | null;
+  urls?: string[];
+  refused?: number;
+  reads?: Audit[];
+};
+
+async function shell<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  try {
+    return await invoke<T>(cmd, args);
+  } catch (e) {
+    const err = e as ApiError;
+    throw new OpError(err.code ?? "error", err.message ?? String(e));
+  }
+}
+
+/** Asks natively (the shell words the question from `spec`), then opens; `cancelled` if the person said no. */
+export const agentOpen = (spec: AgentSpec, lang: string) => shell<AgentOpened>("agent_open", { spec, lang });
+export const agentClose = () => shell<void>("agent_close");
+export const agentStatus = () => shell<AgentStatus>("agent_status");
+/** The share sheet for the certificate a computer trusts to reach this phone. */
+export const agentShareCa = () => shell<void>("agent_share_ca");
+
+/** The opening changed: opened, closed, paused, something read or turned away. */
+export function onAgent(fn: () => void): () => void {
+  if (!inTauri) return () => {};
+  return listenAll(["health:agent"], () => inBackground(fn));
+}
