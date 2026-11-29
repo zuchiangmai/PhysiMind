@@ -27,7 +27,7 @@ never land in the repo, a file or your shell history. Set the version and the bu
 ```sh
 . scripts/mobile-env.sh
 export HEALTH_ANDROID_KEYSTORE="$HOME/keys/physimind-release.jks"   # your .jks, kept outside the repo
-export HEALTH_ANDROID_KEY_ALIAS=upload                               # the key's alias in it
+export HEALTH_ANDROID_KEY_ALIAS=release_key                               # the key's alias in it
 printf 'Keystore password: '; read -rs HEALTH_ANDROID_KEYSTORE_PASSWORD; echo; export HEALTH_ANDROID_KEYSTORE_PASSWORD
 # only if the key has a password of its own: HEALTH_ANDROID_KEY_PASSWORD, read the same way
 
@@ -46,5 +46,37 @@ installs an update only over an app signed with the same key, so losing it means
 
 Without `HEALTH_ANDROID_KEYSTORE` the release build is left unsigned. Publishing the APK on GitHub so the app's
 update check finds it: [docs/releases.md](docs/releases.md).
+
+## An iOS build for TestFlight and the App Store
+
+`npx tauri ios build` makes a signed `.ipa`; it doesn't upload it. Before the first build:
+
+- `xcode-select -p` prints `/Applications/Xcode.app/Contents/Developer` (if not:
+  `sudo xcode-select -s /Applications/Xcode.app`; the Tauri CLI ignores `DEVELOPER_DIR`).
+- Your Apple developer team is set: `DEVELOPMENT_TEAM` in the Xcode project (Signing & Capabilities), or
+  `export APPLE_DEVELOPMENT_TEAM=<your team ID>`. Keep the team ID and profile names out of commits.
+- Xcode › Settings › Accounts is signed in to that team, with an Apple Distribution certificate (automatic signing
+  makes one).
+- App Store Connect has an app with the bundle ID `com.zuchiangmai.health`.
+
+Then, with the version and the build number set ([docs/releases.md](docs/releases.md); every upload needs a new
+build number, a rebuild of the same version included):
+
+```sh
+(cd gui && npx tauri ios build --export-method app-store-connect)
+```
+
+- `app-store-connect` is the export for both TestFlight and the App Store. `release-testing` is Ad Hoc (registered
+  devices only) and can't be uploaded.
+- Don't pass `--build-number`: it appends to the version and replaces the build number in `tauri.conf.json`.
+- The command prints where the `.ipa` is. Upload it with Apple's Transporter app (drag it in), or with an App Store
+  Connect API key:
+
+```sh
+xcrun altool --upload-app -t ios -f <path>.ipa --apiKey <KEY_ID> --apiIssuer <ISSUER_ID>
+```
+
+Once App Store Connect has processed the build, send it to TestFlight testers or submit it for review. Before
+external testing or review, the privacy policy page the app links to must be online.
 
 MIT licensed.
