@@ -611,7 +611,7 @@ function Shell({ status }: { status?: Status }) {
         </div>
         {/* agent apps on this computer; on an iPad, the agents on its Wi-Fi (screens/agents.tsx) */}
         <div>
-          <p className={railHead}>{t("Sharing")}</p>
+          <p className={railHead}>{t("Agent")}</p>
           <ul className="flex flex-col gap-0.5">{navItem(PAGES[5]!, hint("agents"))}</ul>
         </div>
         <ul className="flex flex-col gap-0.5">{navItem(PAGES[6]!, hint("about"))}</ul>

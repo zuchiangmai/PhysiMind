@@ -5,3 +5,6 @@ CLAUDE.md
 /gui/dist
 *.tsbuildinfo
 /gui/src-tauri/gen/android/.idea
+
+.specstory/
+AGENTS.md
