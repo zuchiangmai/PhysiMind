@@ -70,15 +70,16 @@ plugins/tauri-plugin-health-platform   native services for mobile (now: root key
   MCP over HTTPS on port 47651 of the phone's private Wi-Fi addresses only (never cellular, VPN or loopback), only
   `POST /mcp`, only the opening's token, no `Origin`, a `Host` naming the address; the certificate comes from the
   app's own CA, name-constrained to 10/8, 172.16/12 and 192.168/16 with every DNS and email name excluded, valid two
-  years and replaced 30 days before, its key in the vault (never synced, backed up or handed over); the page gives its
-  fingerprint as OpenSSL prints it, to compare on the computer, and can make a new one. Each connection has one
+  years and replaced 30 days before, its key in the vault (never synced, backed up or handed over). Each connection has one
   deadline for the handshake and head (5 s) and one for the body (10 s), however slowly bytes arrive; stopping cuts
   off open connections. It ends when the time is up, when closed, when the data locks or is wiped; one a crash left is revoked
   when the data opens. The app answers only in the foreground: the screen stays on, the background pauses it and the
-  foreground resumes it. A computer connects with Claude Code (`claude mcp add --transport http`, started with
-  `NODE_EXTRA_CA_CERTS`) or `mcp-remote` for apps that run MCP servers themselves; the page gives both, and the
-  certificate through the share sheet. Listening doesn't trigger iOS's local network prompt; guest and office networks
-  that isolate clients block it.
+  foreground resumes it. Nothing is configured in the agent (a phone's address changes): opening shows, once, a
+  prompt the runtime writes (`agent::prompt`, English) for an agent that runs commands (Claude Code, Codex and the
+  like). It holds the endpoints, the token, the CA certificate to save and pass to `curl --cacert` for these calls
+  only, `tools/list` / `tools/call` examples, and the rules (read only, `withheld` isn't none, keep nothing, what 403
+  or no connection means); it is copied with `copy_secret`. A test runs its commands with curl against the listener.
+  Listening doesn't trigger iOS's local network prompt; guest and office networks that isolate clients block it.
 - The camera permission text is in `Info.ios.plist` (merged by Tauri) and `gen/apple/project.yml`.
 - Apple Health / Health Connect (plan in the owner's notes; `health-runtime/src/syshealth.rs`): one device of the
   person's reads the phone's store into the data and writes the lab's body composition back; the platform plugin only

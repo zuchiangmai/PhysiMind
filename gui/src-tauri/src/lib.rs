@@ -2,8 +2,8 @@
 //! - commands: `op`, `unlock`, `init_profile`, `clear_data`, `core_path`, `agent_clients`, `connect_agent`,
 //!   `ocr_status`, `ocr_install`, `set_language`, `open_link`, `shell_info`; for files the system hands over or
 //!   takes (mobile): `stage_file`, `unstage_file`, `export_path`, `share_file`; a phone's agent interface:
-//!   `agent_open` (after a native confirmation), `agent_close`, `agent_status`, `agent_share_ca`, `agent_new_ca`,
-//!   `copy_secret`
+//!   `agent_open` (after a native confirmation; its answer holds the prompt for the agent),
+//!   `agent_close`, `agent_status`, `copy_secret`, `share_prompt`
 //! - events: `health:status` (`{ up, locked?, need_init?, error? }`), `health:changed`, `health:locked`,
 //!   `health:unlocked`, `health:sync`, `health:agent`, `menu`
 //!
@@ -197,9 +197,8 @@ pub fn run() {
         host::agent_open,
         host::agent_close,
         host::agent_status,
-        host::agent_share_ca,
-        host::agent_new_ca,
         host::copy_secret,
+        host::share_prompt,
         host::connect_agent,
         host::ocr_status,
         host::ocr_install,

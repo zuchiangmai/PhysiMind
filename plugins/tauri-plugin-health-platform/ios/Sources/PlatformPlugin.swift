@@ -155,13 +155,14 @@ extension PlatformPlugin {
 }
 
 extension PlatformPlugin {
-  /// A secret on the clipboard: this phone only (no Universal Clipboard), gone after 10 minutes.
+  /// A secret on the clipboard (an agent's prompt): it may reach the person's own Mac through Universal Clipboard,
+  /// where the agent runs, and is gone after 10 minutes.
   @objc public func copySecret(_ invoke: Invoke) throws {
     let args = try invoke.parseArgs(SecretArgs.self)
     DispatchQueue.main.async {
       UIPasteboard.general.setItems(
         [["public.utf8-plain-text": args.text]],
-        options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(600)])
+        options: [.expirationDate: Date().addingTimeInterval(600)])
       invoke.resolve()
     }
   }

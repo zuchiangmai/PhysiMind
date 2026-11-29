@@ -5,10 +5,9 @@ import {
   agentClose,
   type AgentOpened,
   agentOpen,
-  agentNewCa,
-  agentShareCa,
   agentStatus,
   copySecret,
+  sharePrompt,
   type Audit,
   connectAgent,
   corePath,
@@ -433,11 +432,10 @@ function AuditLog() {
   );
 }
 
-const CA_FILE = "physimind-agent-ca.pem";
 const muted = "text-[13px] text-black/55 dark:text-white/55";
 
-/** Copies through the shell, so a token stays off shared clipboards (iOS: this phone only, for 10 minutes;
- *  Android: marked sensitive). */
+/** Copies through the shell: iOS clears it after 10 minutes, Android marks it sensitive (keyboards and the clipboard
+ *  preview don't show it). */
 function SecretCopy({ text }: { text: string }) {
   const [done, setDone] = useState(false);
   return (
@@ -456,66 +454,23 @@ function SecretCopy({ text }: { text: string }) {
   );
 }
 
-/** A step with something to copy; `secret`: it holds the token */
-function Code({ text, secret }: { text: string; secret?: boolean }) {
-  return (
-    <div className="mt-1.5 flex flex-col items-end gap-1.5">
-      <pre className="w-full overflow-x-auto rounded-xl bg-black/5 p-3 font-mono text-xs whitespace-pre dark:bg-white/10">{text}</pre>
-      {secret ? <SecretCopy text={text} /> : <Copy text={text} label={t("Copy")} small />}
-    </div>
-  );
-}
-
-/** How a computer's agent app reaches this phone: the certificate, then Claude Code or an app that runs MCP servers
- *  as commands (Claude Desktop and others, through mcp-remote). */
-function PhoneConnect({ url, token, fingerprint }: { url: string; token: string; fingerprint: string }) {
-  const [err, setErr] = useState<string>();
-  const code = `claude mcp add --transport http physimind ${url} --header "Authorization: Bearer ${token}"`;
-  const start = `NODE_EXTRA_CA_CERTS=~/Downloads/${CA_FILE} claude`;
-  const check = `openssl x509 -noout -fingerprint -sha256 -in ~/Downloads/${CA_FILE}`;
-  const desktop = JSON.stringify(
-    {
-      mcpServers: {
-        physimind: {
-          command: "npx",
-          // an exact version: whatever npm serves under a bare name would receive the token
-          args: ["-y", "mcp-remote@0.16.6", url, "--header", "Authorization:${PHYSIMIND_AUTH}"],
-          env: { PHYSIMIND_AUTH: `Bearer ${token}`, NODE_EXTRA_CA_CERTS: `/Users/you/Downloads/${CA_FILE}` },
-        },
-      },
-    },
-    null,
-    2,
-  );
+/** What to give the AI app: the prompt the runtime wrote for this opening (address, token, certificate, how to call),
+ *  shown once with one button to copy it. Works with apps that run commands; nothing goes into their settings. */
+function PromptCard({ prompt }: { prompt: string }) {
   return (
     <div className="mb-4 rounded-2xl bg-amber-500/15 px-4 py-3 text-[15px]" role="status">
-      <h3 className="mb-2 text-[17px] font-semibold">{t("Connect an app on your computer")}</h3>
-      <ol className="list-decimal ps-5 leading-relaxed [&_li+li]:mt-3">
-        <li>
-          {t("Send this phone's certificate to the computer (AirDrop puts it in Downloads). The computer then knows it is really this phone.")}
-          <div className="mt-1.5">
-            <Btn type="button" small onClick={() => agentShareCa().catch((e) => setErr(errText(e)))}>
-              {t("Share the certificate")}
-            </Btn>
-          </div>
-          <Problem text={err} />
-        </li>
-        <li>
-          {t("On the computer, check it is this phone's certificate: the fingerprint must be exactly the one below. If it isn't, don't use the file.")}
-          <Code text={check} />
-          <p className="mt-1.5 font-mono text-xs break-all">{fingerprint}</p>
-        </li>
-        <li>
-          {t("Claude Code: add PhysiMind in a terminal, then start Claude Code from a terminal with the certificate:")}
-          <Code text={code} secret />
-          <Code text={start} />
-        </li>
-        <li>
-          {t("Claude Desktop and other apps that start MCP servers themselves: add this to their settings file (Claude Desktop: claude_desktop_config.json), with the certificate's full path. It needs Node.js.")}
-          <Code text={desktop} secret />
-        </li>
-      </ol>
-      <p className={muted}>{t("The token is shown only now. Anyone on this Wi-Fi who has it can read what you chose until the access ends, so share it only with your own apps.")}</p>
+      <h3 className="mb-1 text-[17px] font-semibold">{t("Give this to your AI app")}</h3>
+      <p className={muted}>
+        {t("Send it to an AI app that can run commands on a computer on this Wi-Fi, such as Claude Code, Codex or Gemini CLI: copy it (on a Mac with the same Apple Account, paste it there), or share it with AirDrop. The app then reads what you allowed until the access ends; nothing goes into its settings.")}
+      </p>
+      <pre className="mt-3 max-h-56 overflow-auto rounded-xl bg-black/5 p-3 font-mono text-xs whitespace-pre-wrap dark:bg-white/10">{prompt}</pre>
+      <div className="mt-3 flex justify-end gap-2">
+        <Btn type="button" small onClick={() => sharePrompt(prompt).catch(() => {})}>
+          {t("Share…")}
+        </Btn>
+        <SecretCopy text={prompt} />
+      </div>
+      <p className={`mt-2 ${muted}`}>{t("Shown only now. It holds the key to this access: send it only to your own AI app.")}</p>
     </div>
   );
 }
@@ -575,7 +530,7 @@ function PhoneAgents() {
       <Problem text={err} />
       {live && st ? (
         <>
-          {opened && <PhoneConnect url={opened.urls[0]!} token={opened.token} fingerprint={opened.fingerprint} />}
+          {opened && <PromptCard prompt={opened.prompt} />}
           <div className={card}>
             <h3 className="mb-1 text-[17px] font-semibold">{t("Open for {{count}} more minutes", { count: left })}</h3>
             <p className={muted}>
@@ -593,7 +548,7 @@ function PhoneAgents() {
                 </li>
               ))}
             </ul>
-            {!opened && <p className={`mt-3 ${muted}`}>{t("The token was shown when you opened access. To connect another app, close and open again.")}</p>}
+            {!opened && <p className={`mt-3 ${muted}`}>{t("The prompt was shown when you opened access. To give it to another app, close and open again.")}</p>}
             {st.refused ? <p className="mt-3 text-[15px] text-amber-600">{t("{{count}} requests without the right token were turned away.", { count: st.refused })}</p> : null}
             <Btn type="button" danger className="mt-4 w-full!" onClick={close}>
               {t("Close access now")}
@@ -669,41 +624,8 @@ function PhoneAgents() {
           <Btn type="submit" primary className="mt-2 w-full!" disabled={busy || !groups.length}>
             {t("Open access…")}
           </Btn>
-          {st?.fingerprint && (
-            <>
-              <p className={`mt-4 px-4 break-all ${muted}`}>{t("This phone's certificate: {{fp}}", { fp: st.fingerprint })}</p>
-              <NewCertificate done={reload} />
-            </>
-          )}
         </form>
       )}
     </section>
-  );
-}
-
-/** A new certificate, if the old one may have gone astray: asked first, since every computer set up before needs the
- *  new one. */
-function NewCertificate({ done }: { done: () => void }) {
-  const [ask, setAsk] = useState(false);
-  const [err, setErr] = useState<string>();
-  if (!ask)
-    return (
-      <Btn type="button" link className="mt-1 px-4" onClick={() => setAsk(true)}>
-        {t("Make a new certificate…")}
-      </Btn>
-    );
-  return (
-    <div className="mt-2 px-4">
-      <p className={muted}>{t("Computers you set up before stop trusting this phone until you send them the new certificate.")}</p>
-      <span className="mt-2 flex items-center gap-2">
-        <Btn type="button" danger onClick={() => agentNewCa().then(() => (setAsk(false), done()), (e) => setErr(errText(e)))}>
-          {t("Make a new certificate")}
-        </Btn>
-        <Btn type="button" onClick={() => setAsk(false)}>
-          {t("Keep")}
-        </Btn>
-      </span>
-      <Problem text={err} />
-    </div>
   );
 }

@@ -57,7 +57,7 @@ pub struct State {
     #[serde(default, skip_serializing_if = "LabSelf::is_empty")]
     pub lab: LabSelf,
     /// The CA behind a phone's agent interface (PEM certificate and key): this device only, never synced, backed
-    /// up or handed over with the account. A computer that trusts it checks its fingerprint against the phone's.
+    /// up or handed over with the account. Each opening's prompt hands its certificate to the agent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent_ca: Option<AgentCa>,
 }

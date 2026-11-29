@@ -543,19 +543,15 @@ pub(crate) fn agent_status() -> Result<Value, Value> {
 }
 
 #[tauri::command]
-pub(crate) fn agent_new_ca() -> Result<Value, Value> {
-    Err(json!({ "code": "no_op", "message": "not on a computer" }))
+pub(crate) fn share_prompt(text: String) -> Result<(), String> {
+    let _ = text;
+    Err("not on a computer".into())
 }
 
 #[tauri::command]
 pub(crate) fn copy_secret(text: String) -> Result<(), String> {
     let _ = text;
     Err("not on a computer".into())
-}
-
-#[tauri::command]
-pub(crate) fn agent_share_ca() -> Result<(), Value> {
-    Err(json!({ "code": "no_op", "message": "not on a computer" }))
 }
 
 /// A phone's WHOOP sign-in (mobile.rs): a computer's goes through serve (`whoop.begin` with `open`).

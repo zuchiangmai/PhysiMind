@@ -508,12 +508,11 @@ export type AgentSpec = {
   system_health: boolean;
   minutes: number;
 };
-export type AgentOpened = { token: string; until_ms: number; urls: string[]; ca_pem: string; fingerprint: string };
+/** `prompt`: what the person gives their AI app (health-runtime agent.rs `prompt`), shown once */
+export type AgentOpened = { until_ms: number; urls: string[]; prompt: string };
 export type AgentStatus = {
   open: boolean;
   port: number;
-  ca_pem?: string | null;
-  fingerprint?: string | null;
   until_ms?: number;
   paused?: boolean;
   error?: string | null;
@@ -535,11 +534,9 @@ async function shell<T>(cmd: string, args?: Record<string, unknown>): Promise<T>
 export const agentOpen = (spec: AgentSpec, lang: string) => shell<AgentOpened>("agent_open", { spec, lang });
 export const agentClose = () => shell<void>("agent_close");
 export const agentStatus = () => shell<AgentStatus>("agent_status");
-/** The share sheet for the certificate a computer trusts to reach this phone. */
-export const agentShareCa = () => shell<void>("agent_share_ca");
-/** A new certificate (the opening ends; computers set up before need the new one). */
-export const agentNewCa = () => shell<{ fingerprint: string }>("agent_new_ca");
-/** Copies a secret natively: this phone only on iOS, marked sensitive on Android. */
+/** An agent's prompt through the share sheet (AirDrop, Quick Share). */
+export const sharePrompt = (text: string) => shell<void>("share_prompt", { text });
+/** Copies a secret natively: cleared after 10 minutes on iOS, marked sensitive on Android. */
 export const copySecret = (text: string) => shell<void>("copy_secret", { text });
 
 /** The opening changed: opened, closed, paused, something read or turned away. */

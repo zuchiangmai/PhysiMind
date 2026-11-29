@@ -177,29 +177,21 @@ pub(crate) fn agent_status(app: AppHandle) -> std::result::Result<Value, Value> 
     runtime(&app)?.agent_status().map_err(|e| error_json(&e))
 }
 
-/// A new certificate for this phone: the opening ends, and computers set up before need the new one.
-#[tauri::command(async)]
-pub(crate) fn agent_new_ca(app: AppHandle) -> std::result::Result<Value, Value> {
-    runtime(&app)?.agent_new_ca().map_err(|e| error_json(&e))
-}
-
 /// Copies a secret (an agent token, a setting with one in it) the safe way for this platform.
 #[tauri::command(async)]
 pub(crate) fn copy_secret(app: AppHandle, text: String) -> std::result::Result<(), String> {
     current(&app).health_platform().copy_secret(&text)
 }
 
-/// The share sheet for the CA certificate (public: what a computer trusts to reach this phone).
+/// An agent's prompt through the share sheet (AirDrop to a Mac, Quick Share): written as a text file in the export
+/// folder, which is emptied an hour later and at the next start.
 #[tauri::command(async)]
-pub(crate) fn agent_share_ca(app: AppHandle) -> std::result::Result<(), Value> {
-    let fail = |m: String| json!({ "code": "export_failed", "message": m });
-    let status = runtime(&app)?.agent_status().map_err(|e| error_json(&e))?;
-    let pem = status["ca_pem"].as_str().ok_or_else(|| fail("no certificate yet".into()))?;
-    let dir = app.path().app_cache_dir().map_err(|e| fail(e.to_string()))?.join("export");
-    std::fs::create_dir_all(&dir).map_err(|e| fail(e.to_string()))?;
-    let path = dir.join("physimind-agent-ca.pem");
-    std::fs::write(&path, pem).map_err(|e| fail(e.to_string()))?;
-    current(&app).health_platform().share(&path.to_string_lossy(), "application/x-pem-file").map_err(fail)
+pub(crate) fn share_prompt(app: AppHandle, text: String) -> std::result::Result<(), String> {
+    let dir = app.path().app_cache_dir().map_err(|e| e.to_string())?.join("export");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let path = dir.join("physimind-agent-prompt.txt");
+    std::fs::write(&path, text).map_err(|e| e.to_string())?;
+    current(&app).health_platform().share(&path.to_string_lossy(), "text/plain")
 }
 
 /// The system share sheet for a file the app wrote (an export, a backup).
