@@ -47,11 +47,10 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" />
                 <data android:host="zuchiangmai.com" />
-                
+                <data android:path="/health/whoop/app" />
                 
                 <data android:pathPrefix="/health/s/" />
                 <data android:pathPrefix="/health/d/" />
-                <data android:path="/health/whoop/app" />
                 
             </intent-filter>
             <intent-filter >
