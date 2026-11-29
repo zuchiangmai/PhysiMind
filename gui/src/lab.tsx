@@ -27,11 +27,12 @@ const ETHNICITIES = ["Asian", "Caucasian", "AfroAmerican", "Hispanic", "Japanese
 const ethnicityLabel = (e: string) =>
   ({ Asian: t("Asian"), Caucasian: t("Caucasian"), AfroAmerican: t("African descent"), Hispanic: t("Hispanic"), Japanese: t("Japanese"), Other: t("Other") })[e] ?? e;
 
-/** The device's photo, to set beside the device in front of the person: a wrong code shows at a glance (no caption). */
+/** The device's photo, to set beside the device in front of the person: a wrong code shows at a glance (no caption).
+ *  Centred: the seca's is a narrow portrait, which sat at the left edge. */
 function DevicePhoto({ kind }: { kind: "seca" | "forcedecks" }) {
   const p = kind === "seca" ? { src: secaPhoto, alt: "seca mBCA Pro", w: 344, h: 640 } : { src: forcedecksPhoto, alt: "VALD ForceDecks", w: 720, h: 403 };
   return (
-    <figure className="my-3 [&_img]:block [&_img]:h-auto [&_img]:max-h-60 [&_img]:w-auto [&_img]:max-w-full [&_img]:rounded-2xl">
+    <figure className="my-3 [&_img]:mx-auto [&_img]:block [&_img]:h-auto [&_img]:max-h-60 [&_img]:w-auto [&_img]:max-w-full [&_img]:rounded-2xl">
       <img src={p.src} alt={p.alt} width={p.w} height={p.h} decoding="async" />
     </figure>
   );
