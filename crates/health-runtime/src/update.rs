@@ -96,4 +96,13 @@ mod tests {
         r["prerelease"] = json!(true);
         assert_eq!(read("0.1.0", Some(&r)).latest, None);
     }
+
+    /// The real repository, over the network (run by hand: `cargo test -p health-runtime update -- --ignored`)
+    #[test]
+    #[ignore]
+    fn asks_github_for_the_latest_release() {
+        let u = check("0.0.1").expect("GitHub answers");
+        eprintln!("{u:?}");
+        assert_eq!(u.current, "0.0.1");
+    }
 }

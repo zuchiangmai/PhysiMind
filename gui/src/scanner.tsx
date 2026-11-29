@@ -17,7 +17,8 @@ const set = (v: boolean) => {
 // while scanning, the app is out of sight and the page clear, so the camera shows through (the classes are named
 // here in full so Tailwind makes them)
 const CLEAR = ["bg-transparent!"];
-const HIDDEN = ["invisible"];
+// opacity, not visibility: a child with its own `visible` (Konsta's tab bar highlight) would show through
+const HIDDEN = ["opacity-0"];
 function clear(on: boolean) {
   for (const el of [document.documentElement, document.body]) el.classList.toggle(CLEAR[0]!, on);
   document.getElementById("root")?.classList.toggle(HIDDEN[0]!, on);
