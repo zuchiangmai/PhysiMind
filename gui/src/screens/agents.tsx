@@ -23,7 +23,7 @@ import {
 import { ago, groupLabel, GROUPS, when } from "../format";
 import { locale as i18nLocale, lang, t, tk } from "../i18n";
 import { backBy, handTo, go as nav } from "../router";
-import { Btn, card, Copy, DAY, errText, Group, GroupIcon, Heading, Item, Loading, Problem, SwitchRow, useOp, writeText } from "../ui";
+import { Btn, card, ChoiceRow, Copy, DAY, errText, Group, GroupIcon, Heading, Item, Loading, Problem, SwitchRow, useOp, writeText } from "../ui";
 import { useHanded, usePage } from "../page";
 
 /** A card's title, with one button that turns every switch in it on (or, when all are on, off). */
@@ -40,6 +40,14 @@ function CardHead({ title, on, set }: { title: string; on: boolean; set: (on: bo
 
 const windowText = (w: Grant["window"]) =>
   w === "all" ? t("all time") : "last_days" in w ? t("last {{n}} days", { n: w.last_days }) : t("a date range");
+
+/** How far back an agent may read (days; 0: all) */
+const WINDOWS = (): [number, string][] => [
+  [30, t("30 days")],
+  [90, t("90 days")],
+  [365, t("1 year")],
+  [0, t("All")],
+];
 
 const EXPIRY: [number, string][] = [
   [30, tk("30 days")],
@@ -291,25 +299,7 @@ function ComputerAgents({ want, path }: { want?: string; path?: string[] }) {
 
             <h4 className="mt-6 mb-2 px-4 text-[13px] font-semibold text-black/55 dark:text-white/55">{t("Time")}</h4>
             <Group>
-              <li className="flex items-center gap-3 px-4 py-3">
-                <span className="me-auto grid min-w-0 gap-px" id="grant-back">
-                  <strong>{t("Data from the last")}</strong>
-                </span>
-                <span className="mt-3 inline-flex rounded-[9px] bg-black/5 p-0.5 dark:bg-white/10" role="group" aria-labelledby="grant-back">
-                  {(
-                    [
-                      [30, t("30 days")],
-                      [90, t("90 days")],
-                      [365, t("1 year")],
-                      [0, t("All")],
-                    ] as const
-                  ).map(([d, l]) => (
-                    <Btn key={d} type="button" aria-pressed={days === d} onClick={() => setDays(d)}>
-                      {l}
-                    </Btn>
-                  ))}
-                </span>
-              </li>
+              <ChoiceRow label={t("Data from the last")} value={days} options={WINDOWS()} set={setDays} />
               <li className="flex items-center gap-3 px-4 py-3">
                 <label className="me-auto grid min-w-0 gap-px" htmlFor="grant-expiry">
                   <strong>{t("Agent access ends after")}</strong>
@@ -645,7 +635,7 @@ function PhoneAgents() {
               <SwitchRow key={g.key} icon={<GroupIcon k={g.key} />} label={t(g.label)} on={groups.includes(g.key)} set={() => toggle(g.key)} />
             ))}
           </Group>
-          <h4 className="mt-6 mb-2 px-4 text-[13px] font-semibold text-black/55 dark:text-white/55">{t("Detail")}</h4>
+          <CardHead title={t("Detail")} on={detail && reports && profile} set={(on) => (setDetail(on), setReports(on), setProfile(on))} />
           <Group>
             <SwitchRow label={t("Individual entries")} sub={t("Otherwise one summary per day")} on={detail} set={setDetail} />
             <SwitchRow label={t("Full lab report text")} sub={t("Every item on the report, including categories that are off")} on={reports} set={setReports} />
@@ -661,42 +651,16 @@ function PhoneAgents() {
           </Group>
           <h4 className="mt-6 mb-2 px-4 text-[13px] font-semibold text-black/55 dark:text-white/55">{t("Time")}</h4>
           <Group>
-            <li className="flex flex-wrap items-center gap-3 px-4 py-3">
-              <span className="me-auto" id="phone-back">
-                <strong>{t("Data from the last")}</strong>
-              </span>
-              <span className="inline-flex rounded-[9px] bg-black/5 p-0.5 dark:bg-white/10" role="group" aria-labelledby="phone-back">
-                {(
-                  [
-                    [30, t("30 days")],
-                    [90, t("90 days")],
-                    [365, t("1 year")],
-                    [0, t("All")],
-                  ] as const
-                ).map(([d, l]) => (
-                  <Btn key={d} type="button" aria-pressed={days === d} onClick={() => setDays(d)}>
-                    {l}
-                  </Btn>
-                ))}
-              </span>
-            </li>
-            <li className="flex flex-wrap items-center gap-3 px-4 py-3">
-              <span className="me-auto" id="phone-for">
-                <strong>{t("Open for")}</strong>
-              </span>
-              <span className="inline-flex rounded-[9px] bg-black/5 p-0.5 dark:bg-white/10" role="group" aria-labelledby="phone-for">
-                {(
-                  [
-                    [15, t("15 minutes")],
-                    [60, t("1 hour")],
-                  ] as const
-                ).map(([m, l]) => (
-                  <Btn key={m} type="button" aria-pressed={minutes === m} onClick={() => setMinutes(m)}>
-                    {l}
-                  </Btn>
-                ))}
-              </span>
-            </li>
+            <ChoiceRow label={t("Data from the last")} value={days} options={WINDOWS()} set={setDays} />
+            <ChoiceRow
+              label={t("Open for")}
+              value={minutes}
+              options={[
+                [15, t("15 minutes")],
+                [60, t("1 hour")],
+              ]}
+              set={setMinutes}
+            />
           </Group>
           <p className={`mt-1 mb-4 px-4 ${muted}`}>
             {t("Only on this Wi-Fi, and only while PhysiMind is open on screen. Guest and office networks often keep devices apart; then the computer can't reach the phone.")}

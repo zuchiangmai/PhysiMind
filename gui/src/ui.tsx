@@ -1,6 +1,6 @@
 // The UI's building blocks on Konsta UI (owner, 2026-11-27: Konsta only, no custom CSS for now): the look chosen,
 // buttons, grouped lists and cards, so every screen draws them the same way.
-import { Button, Navbar, NavbarBackLink, Page as KPage, Popup, Preloader, Toggle } from "konsta/react";
+import { Button, Navbar, NavbarBackLink, Page as KPage, Popup, Preloader, Segmented, SegmentedButton, Toggle } from "konsta/react";
 import { type ComponentProps, createContext, type ReactNode, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { type Day, type FdSession, inBackground, inBackgroundNow, isAndroid, type Measurement, type Metric, onChange, op, openLink, OpError, type Point, type Source } from "./api";
@@ -111,6 +111,30 @@ export function Btn({ primary, danger, link, on, small, className = "", children
 }
 
 
+
+/** One of two to four short choices side by side, Konsta's segmented control (iOS's and Material's own): the chosen
+ *  one is plainly marked. (`Choice` is for longer lists, a page of them.) */
+export function Segment<T extends string | number>({ label, value, options, set }: { label: string; value: T; options: readonly (readonly [T, string])[]; set: (v: T) => void }) {
+  return (
+    <Segmented strong rounded role="radiogroup" aria-label={label}>
+      {options.map(([v, l]) => (
+        <SegmentedButton key={String(v)} type="button" active={v === value} role="radio" aria-checked={v === value} onClick={() => set(v)}>
+          {l}
+        </SegmentedButton>
+      ))}
+    </Segmented>
+  );
+}
+
+/** A setting with its choices under it, as a row of a group */
+export function ChoiceRow<T extends string | number>(p: { label: string; value: T; options: readonly (readonly [T, string])[]; set: (v: T) => void }) {
+  return (
+    <li className="grid gap-2.5 px-4 py-3">
+      <strong aria-hidden="true">{p.label}</strong>
+      <Segment {...p} />
+    </li>
+  );
+}
 
 // ---- Material 3 Expressive / iOS grouped lists (class names are written out whole: Tailwind finds them in the source) (owner, 2026-11-27: the system Settings' look) ----
 
