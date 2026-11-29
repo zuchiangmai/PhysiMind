@@ -71,7 +71,8 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         CFBundleShortVersionString: 0.1.0
-        CFBundleVersion: "0.1.0"
+        # the build number (docs/releases.md): one counter for both platforms, +1 for every upload
+        CFBundleVersion: "1"
     entitlements:
       path: health-app_iOS/health-app_iOS.entitlements
       properties:

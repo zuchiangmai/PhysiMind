@@ -9,6 +9,24 @@ Code: `crates/health-runtime/src/update.rs` (the rules, with tests), `crates/hea
 only network call), and `gui/src-tauri/src/mobile.rs` (`check_update` and `open_update`, which opens the download
 in the browser; Android then offers to install it).
 
+## Version and build number
+
+Every build carries two (owner, 2026-11-29):
+
+- **Version** (`version` in `gui/src-tauri/tauri.conf.json`, `CFBundleShortVersionString` in
+  `gen/apple/project.yml`): `major.minor.patch` for people, for example `0.1.0`. The app compares versions by their
+  numbers part by part (`health-runtime/src/update.rs`), so no other number is needed for that.
+- **Build number**: one integer for both platforms, starting at 1 and increased by 1 for **every** build uploaded to
+  App Store Connect or published as an APK, including a rebuild of the same version (a TestFlight build sent again
+  after review, say). It is Android's `versionCode` (`bundle.android.versionCode`) and iOS's `CFBundleVersion`
+  (`bundle.iOS.bundleVersion`, `CFBundleVersion` in `gen/apple/project.yml` and
+  `gen/apple/health-app_iOS/Info.plist`). It never goes down: Android refuses to install a lower `versionCode` over a
+  higher one, and App Store Connect refuses a build number it has had. Note each release's pair in its GitHub
+  release notes, for example `0.1.0 (1)`.
+
+The first release is `0.1.0`, build `1`. Debug builds installed earlier by `tauri android dev` carried
+`versionCode` 1000 and a debug key: uninstall them before installing a release.
+
 ## Format
 
 A release is found only if all of these hold:
@@ -28,7 +46,8 @@ The download is opened only if its URL starts with `https://github.com/zuchiangm
 
 ## Making one
 
-1. Set `version` in `gui/src-tauri/tauri.conf.json` (and `CFBundleShortVersionString` in `gen/apple/project.yml`).
+1. Set `version` in `gui/src-tauri/tauri.conf.json` (and `CFBundleShortVersionString` in `gen/apple/project.yml`),
+   and raise the build number by 1 in the four places above.
 2. Build the signed universal APK: `(cd gui && npx tauri android build --apk)`, with the release signing configured
    in `gen/android` from the keystore kept outside the repo.
 3. Rename it to `PhysiMind-<version>-android.apk`.
