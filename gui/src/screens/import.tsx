@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { chooseImportFile, FILE_TYPES, installOcr, isDesktop, isMobile, ocrComponent, type OcrProgress, onOcrProgress, op, stageFile, unstageFile } from "../api";
+import { chooseImportFile, FILE_TYPES, installOcr, isDesktop, isMobile, ocrComponent, type OcrProgress, onOcrProgress, op, stageFile, unstageFile, isIos } from "../api";
 import { fileName, type ImportKind, importKind, KIND_LABEL } from "../format";
 import { t, tk } from "../i18n";
 import { usePage } from "../page";
@@ -74,8 +74,16 @@ function FilePick({ path, onPath, kind }: { path?: string; onPath: (p: string) =
       )}
       <Group title={path ? t("Choose another file…") : undefined}>
         {kind === "report" && isTouch && row("camera", "#0a7397", t("Take a photo"), "image/*", "photo", true)}
-        {kind === "report" && row("photos", "#43a047", t("Choose from photos"), "image/*", "photo")}
-        {row("folder", "#1e88e5", t("Choose from files"), kind === "report" ? "image/*,application/pdf" : kind === "apple" ? ".zip,application/zip" : undefined, kind)}
+        {/* iOS answers any picker with one menu (Photo Library, Take Photo, Choose File), so a lab report has one row
+            for it there; elsewhere the photos and the files are separate pickers */}
+        {kind === "report" && isIos ? (
+          row("photos", "#43a047", t("Choose a photo or file"), "image/*,application/pdf", "report")
+        ) : (
+          <>
+            {kind === "report" && row("photos", "#43a047", t("Choose from photos"), "image/*", "photo")}
+            {row("folder", "#1e88e5", t("Choose from files"), kind === "report" ? "image/*,application/pdf" : kind === "apple" ? ".zip,application/zip" : undefined, kind)}
+          </>
+        )}
       </Group>
       {!isTouch && (
         <div

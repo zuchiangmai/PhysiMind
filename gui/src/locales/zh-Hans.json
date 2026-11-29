@@ -837,5 +837,6 @@
  "You have {{version}}. The new version downloads in your browser; open it to install it.": "当前版本是 {{version}}。新版本会在浏览器中下载，下载后打开即可安装。",
  "You have the latest version, {{version}}.": "你使用的是最新版本 {{version}}。",
  "Later": "以后再说",
- "Download": "下载"
+ "Download": "下载",
+ "Choose a photo or file": "从相册或文件中选择"
 }

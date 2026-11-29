@@ -16,6 +16,7 @@ export const isMobile = inTauri && (/Android|iPhone|iPad|iPod/.test(ua) || (/Mac
 /** Desktop app: native file dialogs and drag and drop exist; in the browser preview, paths are typed. */
 export const isDesktop = inTauri && !isMobile;
 export const isAndroid = isMobile && /Android/.test(ua);
+export const isIos = isMobile && !isAndroid;
 
 export class OpError extends Error {
   constructor(
