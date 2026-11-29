@@ -11,8 +11,9 @@ import { Enter } from "./add";
 import { Import } from "./import";
 import { ExportNote, SystemHealthCard } from "./syshealth";
 import { useHanded, usePage } from "../page";
+import LINKS from "../links.json";
 
-const WHOOP_DASHBOARD = "https://developer-dashboard.whoop.com/";
+const WHOOP_DASHBOARD = LINKS.whoop_dashboard;
 
 const SOURCE_SHEETS = ["manage", "whoop", "apple", "health", "report", "results", "lab", "restore", "manual", "file"] as const;
 
@@ -472,7 +473,7 @@ function WhoopConnect() {
           <p className="text-[13px] text-black/55 dark:text-white/55">
             {st.state === "reauth" ? `${t("WHOOP needs you to sign in again.")} ` : ""}
             {t("Create your own app in the WHOOP developer dashboard, then copy its Client ID and Client Secret here.")}{" "}
-            <WebLink url={WHOOP_DASHBOARD} label={t("Open the WHOOP developer dashboard")} />
+            <WebLink url={WHOOP_DASHBOARD} />
           </p>
           <p className="text-[13px] text-black/55 dark:text-white/55">
             {t("Add this redirect URL to the app:")} <span className="font-mono text-[13px] break-all">{redirect}</span>{" "}

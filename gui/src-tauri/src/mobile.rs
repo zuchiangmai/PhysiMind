@@ -99,7 +99,7 @@ pub(crate) fn set_language(lang: String) -> std::result::Result<(), String> {
 #[tauri::command]
 pub(crate) fn open_link(app: AppHandle, url: String) -> std::result::Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
-    if !crate::LINKS.contains(&url.as_str()) {
+    if !crate::allowed_link(&url) {
         return Err("not an allowed link".into());
     }
     app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())

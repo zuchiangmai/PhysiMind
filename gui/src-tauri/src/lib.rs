@@ -25,7 +25,34 @@ use serde_json::{Value, json};
 use tauri::{AppHandle, Manager};
 
 /// Web pages the UI links to; nothing else is opened (both hosts check it, in Rust).
-pub(crate) const LINKS: &[&str] = &["https://zuchiangmai.com/health", "https://developer-dashboard.whoop.com/"];
+/// Whether the UI may open `url` in the browser: only the addresses in the UI's links.json and licenses.json (read
+/// at build time), so a UI can't send anything out through an address it makes up.
+pub(crate) fn allowed_link(url: &str) -> bool {
+    use std::collections::HashSet;
+    use std::sync::OnceLock;
+    static ALLOWED: OnceLock<HashSet<String>> = OnceLock::new();
+    fn collect(v: &Value, out: &mut HashSet<String>) {
+        match v {
+            Value::String(s) if s.starts_with("https://") && !s.contains(char::is_whitespace) => {
+                out.insert(s.clone());
+            }
+            Value::Array(a) => a.iter().for_each(|x| collect(x, out)),
+            Value::Object(o) => o.values().for_each(|x| collect(x, out)),
+            _ => {}
+        }
+    }
+    ALLOWED
+        .get_or_init(|| {
+            let mut out = HashSet::new();
+            for json in [include_str!("../../src/links.json"), include_str!("../../src/licenses.json")] {
+                if let Ok(v) = serde_json::from_str::<Value>(json) {
+                    collect(&v, &mut out);
+                }
+            }
+            out
+        })
+        .contains(url)
+}
 
 #[tauri::command]
 fn shell_info() -> Value {

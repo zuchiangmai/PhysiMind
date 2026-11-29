@@ -5,8 +5,9 @@ import { t, tk } from "../i18n";
 import { usePage } from "../page";
 import { isTouch } from "../pickers";
 import { Btn, errText, Group, Heading, Icon, IconDot, Item, type Page, PasswordField, Problem, WebLink } from "../ui";
+import LINKS from "../links.json";
 
-const WEB_VERSION = "https://zuchiangmai.com/health";
+const WEB_VERSION = LINKS.site;
 
 /** Where a file dropped on the desktop window goes: the picker on screen, if there is one (else Data sources). */
 export let dropInto: ((path: string) => void) | undefined;

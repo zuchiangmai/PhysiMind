@@ -1,0 +1,129 @@
+{
+ "_": "Every web page the UI may open (the shells' open_link accepts these and licenses.json's URLs only, so a UI can't send data out through an address): the site, the WHOOP developer dashboard, the main components and the other licenses on About.",
+ "site": "https://zuchiangmai.com/health",
+ "whoop_dashboard": "https://developer-dashboard.whoop.com/",
+ "components": [
+  {
+   "name": "Tauri",
+   "license": "MIT OR Apache-2.0",
+   "by": "Copyright (c) 2017 - Present Tauri Apps Contributors",
+   "url": "https://tauri.app"
+  },
+  {
+   "name": "React",
+   "license": "MIT",
+   "by": "Copyright (c) Meta Platforms, Inc. and affiliates.",
+   "url": "https://react.dev"
+  },
+  {
+   "name": "i18next, react-i18next",
+   "license": "MIT",
+   "by": "Copyright (c) 2025 i18next",
+   "url": "https://www.i18next.com"
+  },
+  {
+   "name": "SQLCipher",
+   "license": "BSD-3-Clause",
+   "by": "Copyright (c) 2025, ZETETIC LLC",
+   "url": "https://www.zetetic.net/sqlcipher/"
+  },
+  {
+   "name": "SQLite",
+   "license": "Public domain",
+   "by": "SQLite Consortium",
+   "url": "https://sqlite.org/copyright.html"
+  },
+  {
+   "name": "LibTomCrypt",
+   "license": "Public domain or WTFPL",
+   "by": "Tom St Denis and contributors",
+   "url": "https://github.com/libtom/libtomcrypt"
+  },
+  {
+   "name": "OpenSSL",
+   "license": "Apache-2.0",
+   "by": "The OpenSSL Project Authors",
+   "url": "https://www.openssl.org"
+  },
+  {
+   "name": "rusqlite",
+   "license": "MIT",
+   "by": "Copyright (c) 2014 The rusqlite developers",
+   "url": "https://github.com/rusqlite/rusqlite"
+  },
+  {
+   "name": "tract",
+   "license": "MIT OR Apache-2.0",
+   "by": "Sonos, Inc. and Mathieu Poumeyrol",
+   "url": "https://github.com/sonos/tract"
+  },
+  {
+   "name": "hayro",
+   "license": "Apache-2.0 OR MIT",
+   "by": "Copyright (c) The Hayro Authors",
+   "url": "https://github.com/LaurenzV/hayro"
+  },
+  {
+   "name": "str0m",
+   "license": "MIT OR Apache-2.0",
+   "by": "Martin Algesten",
+   "url": "https://github.com/algesten/str0m"
+  },
+  {
+   "name": "RustCrypto",
+   "license": "MIT OR Apache-2.0",
+   "by": "Copyright (c) 2019-2026 The RustCrypto Project Developers",
+   "url": "https://github.com/RustCrypto"
+  },
+  {
+   "name": "dalek-cryptography",
+   "license": "BSD-3-Clause",
+   "by": "Copyright (c) 2016-2021 isis agora lovecruft",
+   "url": "https://github.com/dalek-cryptography"
+  },
+  {
+   "name": "rustls",
+   "license": "Apache-2.0 OR ISC OR MIT",
+   "by": "Copyright (c) 2016, Joseph Birr-Pixton",
+   "url": "https://github.com/rustls/rustls"
+  },
+  {
+   "name": "PP-OCRv5",
+   "license": "Apache-2.0",
+   "by": "PaddlePaddle Authors",
+   "url": "https://github.com/PaddlePaddle/PaddleOCR"
+  },
+  {
+   "name": "multilingual-e5-small",
+   "license": "MIT",
+   "by": "intfloat",
+   "url": "https://huggingface.co/intfloat/multilingual-e5-small"
+  },
+  {
+   "name": "LOINC",
+   "license": "LOINC License",
+   "by": "Copyright (c) 1995 Regenstrief Institute, Inc. and the Logical Observation Identifiers Names and Codes (LOINC) Committee",
+   "url": "https://loinc.org/license/"
+  },
+  {
+   "name": "UCUM",
+   "license": "UCUM License",
+   "by": "Copyright 1999-2024 Regenstrief Institute, Inc.",
+   "url": "https://unitsofmeasure.org/license"
+  }
+ ],
+ "licenses": [
+  {
+   "name": "MPL-2.0",
+   "url": "https://www.mozilla.org/MPL/2.0/"
+  },
+  {
+   "name": "CDLA-Permissive-2.0",
+   "url": "https://cdla.dev/permissive-2-0/"
+  },
+  {
+   "name": "BSL-1.0",
+   "url": "https://www.boost.org/LICENSE_1_0.txt"
+  }
+ ]
+}

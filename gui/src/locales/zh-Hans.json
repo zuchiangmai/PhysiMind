@@ -394,7 +394,6 @@
  "Export unencrypted data for use in other software.": "导出供其他软件使用的未加密数据。",
  "Let AI apps (Claude, Codex and others) use your data through MCP, with access settings built in.": "让 AI（Claude、Codex 等）通过 MCP 使用你的数据（内置访问权限设置）。",
  "Create your own app in the WHOOP developer dashboard, then copy its Client ID and Client Secret here.": "在 WHOOP 开发者后台创建你自己的应用，再把它的 Client ID 和 Client Secret 填到这里。",
- "Open the WHOOP developer dashboard": "打开 WHOOP 开发者后台",
  "Add this redirect URL to the app:": "并在该应用中添加这个重定向网址：",
  "The other device may not have confirmed it": "对方设备不一定已确认",
  "Positive": "阳性",

@@ -460,17 +460,20 @@ export const Chevron = ({ open }: { open: boolean }) => (
   </svg>
 );
 
-/** A link to a web page, opened in the default browser (never inside the app window). */
+/** A link to a web page, opened in the default browser (never inside the app window), looking like one: blue and
+ *  underlined, the full address unless a name says better what it is (a list of components). Its address must be in
+ *  links.json or licenses.json, which the shells open. */
 export function WebLink({ url, label }: { url: string; label?: string }) {
   return (
     <a
       href={url}
+      className="break-all text-[#007aff] underline decoration-1 underline-offset-2 active:opacity-60 dark:text-[#0a84ff]"
       onClick={(e) => {
         e.preventDefault();
         openLink(url);
       }}
     >
-      {label ?? url.replace(/^https:\/\//, "").replace(/\/$/, "")}
+      {label ?? url}
     </a>
   );
 }

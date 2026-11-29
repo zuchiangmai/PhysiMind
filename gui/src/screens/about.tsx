@@ -3,6 +3,7 @@ import { clearData, isMobile, OpError } from "../api";
 import { t } from "../i18n";
 import { go as nav } from "../router";
 import { Btn, Group, Heading, Icon, Problem, Row, Screen, Sheet, WebLink } from "../ui";
+import LINKS from "../links.json";
 
 /** Every sentence matches what the desktop does (checked 2026-11-24): data in the encrypted profile (SQLCipher, key in
  *  the keychain or from the passphrase); OCR on this computer, models downloaded once from Hugging Face and GitHub
@@ -53,31 +54,7 @@ type LicenseEntry = { name: string; versions: string[]; license: string; url?: s
 /** The main components by hand, with the copyright lines from their own license files (checked 2026-11-24); the
  *  full list is generated (scripts/gen-licenses.ts). License texts, copyright lines and the LOINC notice stay in
  *  English, as written. */
-const MAIN_COMPONENTS: { name: string; license: string; by: string; url: string }[] = [
-  { name: "Tauri", license: "MIT OR Apache-2.0", by: "Copyright (c) 2017 - Present Tauri Apps Contributors", url: "https://tauri.app" },
-  { name: "React", license: "MIT", by: "Copyright (c) Meta Platforms, Inc. and affiliates.", url: "https://react.dev" },
-  { name: "i18next, react-i18next", license: "MIT", by: "Copyright (c) 2025 i18next", url: "https://www.i18next.com" },
-  { name: "SQLCipher", license: "BSD-3-Clause", by: "Copyright (c) 2025, ZETETIC LLC", url: "https://www.zetetic.net/sqlcipher/" },
-  { name: "SQLite", license: "Public domain", by: "SQLite Consortium", url: "https://sqlite.org/copyright.html" },
-  { name: "LibTomCrypt", license: "Public domain or WTFPL", by: "Tom St Denis and contributors", url: "https://github.com/libtom/libtomcrypt" },
-  { name: "OpenSSL", license: "Apache-2.0", by: "The OpenSSL Project Authors", url: "https://www.openssl.org" },
-  { name: "rusqlite", license: "MIT", by: "Copyright (c) 2014 The rusqlite developers", url: "https://github.com/rusqlite/rusqlite" },
-  { name: "tract", license: "MIT OR Apache-2.0", by: "Sonos, Inc. and Mathieu Poumeyrol", url: "https://github.com/sonos/tract" },
-  { name: "hayro", license: "Apache-2.0 OR MIT", by: "Copyright (c) The Hayro Authors", url: "https://github.com/LaurenzV/hayro" },
-  { name: "str0m", license: "MIT OR Apache-2.0", by: "Martin Algesten", url: "https://github.com/algesten/str0m" },
-  { name: "RustCrypto", license: "MIT OR Apache-2.0", by: "Copyright (c) 2019-2026 The RustCrypto Project Developers", url: "https://github.com/RustCrypto" },
-  { name: "dalek-cryptography", license: "BSD-3-Clause", by: "Copyright (c) 2016-2021 isis agora lovecruft", url: "https://github.com/dalek-cryptography" },
-  { name: "rustls", license: "Apache-2.0 OR ISC OR MIT", by: "Copyright (c) 2016, Joseph Birr-Pixton", url: "https://github.com/rustls/rustls" },
-  { name: "PP-OCRv5", license: "Apache-2.0", by: "PaddlePaddle Authors", url: "https://github.com/PaddlePaddle/PaddleOCR" },
-  { name: "multilingual-e5-small", license: "MIT", by: "intfloat", url: "https://huggingface.co/intfloat/multilingual-e5-small" },
-  {
-    name: "LOINC",
-    license: "LOINC License",
-    by: "Copyright (c) 1995 Regenstrief Institute, Inc. and the Logical Observation Identifiers Names and Codes (LOINC) Committee",
-    url: "https://loinc.org/license/",
-  },
-  { name: "UCUM", license: "UCUM License", by: "Copyright 1999-2024 Regenstrief Institute, Inc.", url: "https://unitsofmeasure.org/license" },
-];
+const MAIN_COMPONENTS: { name: string; license: string; by: string; url: string }[] = LINKS.components;
 
 /** The attribution the LOINC license asks for, verbatim (as the web shows it). */
 const LOINC_NOTICE =
@@ -135,8 +112,13 @@ function Licenses() {
             </details>
           ))}
           <p className="text-[13px] text-black/55 dark:text-white/55">
-            {t("Other licenses named above:")} <WebLink url="https://www.mozilla.org/MPL/2.0/" label="MPL-2.0" />, <WebLink url="https://cdla.dev/permissive-2-0/" label="CDLA-Permissive-2.0" />,{" "}
-            <WebLink url="https://www.boost.org/LICENSE_1_0.txt" label="BSL-1.0" />
+            {t("Other licenses named above:")}{" "}
+            {LINKS.licenses.map((l, i) => (
+              <span key={l.name}>
+                {i > 0 && ", "}
+                <WebLink url={l.url} label={l.name} />
+              </span>
+            ))}
           </p>
         </>
       )}

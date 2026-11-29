@@ -532,10 +532,10 @@ pub(crate) fn whoop_sign_in(client_id: String, client_secret: String) -> Result<
     Err(json!({ "code": "no_op", "message": "a computer signs in to WHOOP through whoop.begin" }))
 }
 
-/// Opens one of `LINKS` in the default browser.
+/// Opens one of the allowed links (`allowed_link`) in the default browser.
 #[tauri::command]
 pub(crate) fn open_link(url: String) -> Result<(), String> {
-    if !crate::LINKS.contains(&url.as_str()) {
+    if !crate::allowed_link(&url) {
         return Err("not an allowed link".into());
     }
     #[cfg(target_os = "macos")]
