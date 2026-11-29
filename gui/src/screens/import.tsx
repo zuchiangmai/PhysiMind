@@ -264,9 +264,9 @@ export function Import({
   return (
     <section className="[&_h3]:mt-6">
       {part ? <h3 className="mt-6 mb-1.5 text-[17px] font-semibold">{title}</h3> : <Heading>{title ?? t("Import a file")}</Heading>}
-      <p className="mb-5 max-w-prose text-[15px] text-black/55 dark:text-white/55">{t(IMPORT_LEDE[hint] ?? IMPORT_LEDE.file!)}</p>
+      <p className={`${hint === "restore" ? "mb-2" : "mb-5"} max-w-prose text-[15px] text-black/55 dark:text-white/55`}>{t(IMPORT_LEDE[hint] ?? IMPORT_LEDE.file!)}</p>
       {hint === "restore" && (
-        <p className="text-[13px] text-black/55 dark:text-white/55">
+        <p className="mb-5 text-[13px] text-black/55 dark:text-white/55">
           {t("Web version")} <WebLink url={WEB_VERSION} />
         </p>
       )}

@@ -4,7 +4,7 @@ import { op, saveExport, unstageFile } from "../api";
 import { day, fileName, GROUPS } from "../format";
 import { t } from "../i18n";
 import { go as nav } from "../router";
-import { Btn, errText, Group, GroupIcon, Heading, Icon, type Page, PasswordField, Problem, Row, SwitchRow } from "../ui";
+import { Btn, card, errText, Group, GroupIcon, Heading, Icon, type Page, PasswordField, Problem, Row, SwitchRow } from "../ui";
 import { ClearDataRow } from "./about";
 import { Import } from "./import";
 
@@ -144,22 +144,26 @@ function BackupSave() {
   };
   return (
     <section className="[&_h3]:mt-6">
-      <Heading>{t("Save a backup")}</Heading>
+      <Heading space="mb-4">{t("Save a backup")}</Heading>
       <form
-        className="flex flex-col gap-3"
         aria-busy={busy}
         onSubmit={(e) => {
           e.preventDefault();
           save();
         }}
       >
-        <PasswordField label={t("Password")} value={pw} onChange={setPw} auto="new-password" />
-        <PasswordField label={t("Repeat password")} value={pw2} onChange={setPw2} auto="new-password" />
-        <p className="text-[13px] text-black/55 dark:text-white/55">{t("At least 8 characters. There is no way to recover a forgotten backup password.")}</p>
-        <Problem text={err} />
-        <Btn type="submit" primary disabled={busy}>
-          {busy ? t("Saving…") : t("Save backup…")}
-        </Btn>
+        {/* the two fields in a card, what they need under it, then the button on its own */}
+        <div className={`${card} mb-0! flex flex-col gap-4`}>
+          <PasswordField label={t("Password")} value={pw} onChange={setPw} auto="new-password" />
+          <PasswordField label={t("Repeat password")} value={pw2} onChange={setPw2} auto="new-password" />
+        </div>
+        <p className="mt-2 px-4 text-[13px] text-black/55 dark:text-white/55">{t("At least 8 characters. There is no way to recover a forgotten backup password.")}</p>
+        <div className="mt-6 flex flex-col gap-3">
+          <Problem text={err} />
+          <Btn type="submit" primary disabled={busy}>
+            {busy ? t("Saving…") : t("Save backup…")}
+          </Btn>
+        </div>
       </form>
       {done && (
         <p className="mb-4 rounded-2xl bg-amber-500/15 px-4 py-3 text-[15px]" role="status">

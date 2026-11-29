@@ -157,14 +157,18 @@ export function LabSelfService({
           : t("Type the id beside the lab device's code. Your results are stored here, on this computer.")}
       </p>
       {isMobile && (
-        <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-          <Btn type="button" primary disabled={busy} onClick={() => void scan()}>
-            {t("Scan the device's code")}
-          </Btn>
-        </div>
+        <>
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <Btn type="button" primary disabled={busy} onClick={() => void scan()}>
+              {t("Scan the device's code")}
+            </Btn>
+          </div>
+          <p className="mt-6 mb-2 px-4 text-[13px] text-black/55 dark:text-white/55">{t("Or type the device's id")}</p>
+        </>
       )}
+      {/* the id and its button in a card of their own, apart from the scan above and the note below */}
       <form
-        className="flex flex-col gap-3"
+        className={`${card} flex flex-col gap-3`}
         onSubmit={(e) => {
           e.preventDefault();
           // the address beside the code, or just the device's id
@@ -179,13 +183,13 @@ export function LabSelfService({
           <input className="w-full rounded-xl bg-black/5 px-3 py-2.5 text-base text-black outline-none focus:ring-2 focus:ring-primary dark:bg-white/10 dark:text-white" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="seca-mbca-01" spellCheck={false} autoCapitalize="none" required />
         </label>
         <Problem text={err} />
-        <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+        <div className="mt-1 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           <Btn type="submit" primary={!isMobile} disabled={busy}>
             {busy ? t("Contacting the service…") : t("Open")}
           </Btn>
         </div>
       </form>
-      <p className="text-[13px] text-black/55 dark:text-white/55">
+      <p className="mt-2 px-4 text-[13px] leading-relaxed text-black/55 dark:text-white/55">
         {t("Staff can also scan your identity code instead.")}{" "}
         <Btn type="button" link onClick={showIdentity}>
           {t("Show my identity code")}

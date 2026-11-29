@@ -617,11 +617,12 @@ export function Failed({ text, retry }: { text: string; retry: () => void }) {
   );
 }
 
-export function Copy({ text, label }: { text: string; label: string }) {
+export function Copy({ text, label, small }: { text: string; label: string; small?: boolean }) {
   const [done, setDone] = useState(false);
   return (
     <Btn
       type="button"
+      small={small}
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(text);
@@ -642,7 +643,10 @@ export function PasswordField({ label, value, onChange, auto }: { label: string;
   const id = useId();
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id}>{label}</label>
+      {/* as the other fields' labels: small and quiet, the field itself what stands out */}
+      <label htmlFor={id} className="text-[13px] text-black/60 dark:text-white/60">
+        {label}
+      </label>
       <span className="flex items-center gap-2.5 [&_input]:flex-1">
         <input className="w-full rounded-xl bg-black/5 px-3 py-2.5 text-base text-black outline-none focus:ring-2 focus:ring-primary dark:bg-white/10 dark:text-white" id={id} type={show ? "text" : "password"} autoComplete={auto} value={value} onChange={(e) => onChange(e.target.value)} required />
         <Btn type="button" link aria-label={show ? t("Hide {{field}}", { field: label }) : t("Show {{field}}", { field: label })} aria-pressed={show} onClick={() => setShow(!show)}>

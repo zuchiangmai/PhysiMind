@@ -838,5 +838,6 @@
  "You have the latest version, {{version}}.": "你使用的是最新版本 {{version}}。",
  "Later": "以後再說",
  "Download": "下載",
- "Choose a photo or file": "從相冊或文件中選擇"
+ "Choose a photo or file": "從相冊或文件中選擇",
+ "Or type the device's id": "或輸入設備編號"
 }

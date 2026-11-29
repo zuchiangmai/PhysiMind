@@ -300,19 +300,22 @@ function Sources({ go, path: [kind, id] }: { go: (p: Page) => void; path: string
             <Chevron open={false} />
           </span>
         </summary>
-        <p className="text-[13px] text-black/55 dark:text-white/55">{t("Daily summaries follow the order of this list.")}</p>
-        <ol className="p-0">
+        <p className="mt-2 mb-2 px-4 text-[13px] text-black/55 dark:text-white/55">{t("Daily summaries follow the order of this list.")}</p>
+        {/* a row per source, as a settings list: its place, its name and kind, the way up */}
+        <Group role="list" aria-label={t("Source priority")}>
           {(sources ?? []).map((s, i) => (
-            <li key={s.id}>
-              <span>
-                {s.connector === "manual" ? t("Entered by you") : s.name} <span className="text-[13px] text-black/55 dark:text-white/55">{sourceKind(s.connector)}</span>
+            <div key={s.id} role="listitem" className="flex min-h-[60px] items-center gap-3 px-4 py-2.5">
+              <span className="w-6 shrink-0 text-end text-[13px] tabular-nums text-black/40 dark:text-white/40">{i + 1}</span>
+              <span className="me-auto grid min-w-0 gap-0.5">
+                <span className="truncate text-[16px]">{s.connector === "manual" ? t("Entered by you") : s.name}</span>
+                <span className="truncate text-[13px] text-black/55 dark:text-white/55">{sourceKind(s.connector)}</span>
               </span>
               <Btn type="button" link disabled={i === 0 || ordering} aria-label={t("Prefer {{name}}", { name: s.name })} onClick={() => moveUp(i)}>
                 {t("Move up")}
               </Btn>
-            </li>
+            </div>
           ))}
-        </ol>
+        </Group>
       </details>
     </div>
   );
@@ -464,7 +467,7 @@ function WhoopConnect() {
         <p className="text-[13px] text-black/55 dark:text-white/55">{t("Waiting for the WHOOP sign-in in your browser…")}</p>
       ) : (
         <form
-          className="flex flex-col gap-3"
+          className="flex flex-col gap-4"
           onSubmit={(e) => {
             e.preventDefault();
             connect();
@@ -475,10 +478,14 @@ function WhoopConnect() {
             {t("Create your own app in the WHOOP developer dashboard, then copy its Client ID and Client Secret here.")}{" "}
             <WebLink url={WHOOP_DASHBOARD} />
           </p>
-          <p className="text-[13px] text-black/55 dark:text-white/55">
-            {t("Add this redirect URL to the app:")} <span className="font-mono text-[13px] break-all">{redirect}</span>{" "}
-            <Copy text={redirect} label={t("Copy")} />
-          </p>
+          {/* the address in a box of its own with a small copy button, not run into the text */}
+          <div className="flex flex-col gap-2">
+            <p className="text-[13px] text-black/55 dark:text-white/55">{t("Add this redirect URL to the app:")}</p>
+            <div className="flex items-center gap-3 rounded-xl bg-black/5 px-3 py-2 dark:bg-white/10">
+              <span className="min-w-0 flex-1 font-mono text-[13px] break-all">{redirect}</span>
+              <Copy text={redirect} label={t("Copy")} small />
+            </div>
+          </div>
           <label className="flex flex-col gap-1.5 text-[13px] text-black/60 dark:text-white/60">
             {t("Client ID")}
             <input className="w-full rounded-xl bg-black/5 px-3 py-2.5 text-base text-black outline-none focus:ring-2 focus:ring-primary dark:bg-white/10 dark:text-white" value={id} onChange={(e) => setId(e.target.value)} autoComplete="off" spellCheck={false} />
