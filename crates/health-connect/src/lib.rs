@@ -2,6 +2,7 @@
 //! the OCR components the person asked to install. Requests carry no user information; certificates are
 //! checked against the operating system's trust store.
 
+pub mod agent;
 pub mod lan;
 
 use sha2::{Digest, Sha256};
