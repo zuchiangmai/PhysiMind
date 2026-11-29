@@ -3,7 +3,6 @@
 mod account;
 mod client;
 mod keys;
-mod mcp;
 mod ocr;
 mod render;
 mod serve;
@@ -788,7 +787,7 @@ fn mcp_stdio(dir: &std::path::Path, profile: &str) -> Result<()> {
             continue;
         }
         let reply = match serde_json::from_str::<Value>(&line) {
-            Ok(msg) => mcp::handle(&msg, &mut run),
+            Ok(msg) => health_api::mcp::handle(&msg, &mut run),
             Err(_) => Some(json!({ "jsonrpc": "2.0", "id": null, "error": { "code": -32700, "message": "parse error" } })),
         };
         if let Some(r) = reply {

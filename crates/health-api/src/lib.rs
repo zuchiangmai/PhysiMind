@@ -3,6 +3,7 @@
 
 pub mod account;
 mod lab;
+pub mod mcp;
 mod ops;
 pub mod sync;
 pub mod whoop;

@@ -4,7 +4,6 @@
 //! the caller: owner token (keychain mode: also in serve.json, 0600) or passphrase proof (passphrase mode), or a
 //! grant token.
 
-use crate::mcp;
 use health_core::keys::{KEYWRAP, PassphraseStore};
 use health_core::profile::create_private;
 use health_core::{Error, Kind, Result};
@@ -137,15 +136,15 @@ impl State {
                 (200, Body::Events(rx))
             }
             ("POST", "/mcp", Who::Agent(token)) => {
-                let Ok(msg) = serde_json::from_slice::<Value>(body) else { return err(&Error::new(Kind::Usage, "bad_json", "")) };
                 let mut run = |op: &str, args: Value| {
                     let o = self.rt.agent(token, op, &args)?;
                     let withheld = o.withheld.and_then(|w| serde_json::from_value(w).ok());
                     Ok(health_api::Outcome { value: o.value, withheld })
                 };
-                match mcp::handle(&msg, &mut run) {
-                    Some(r) => (200, Body::Json(r)),
-                    None => (202, Body::Empty),
+                let get = |k: &str| headers.iter().find(|(h, _)| h.eq_ignore_ascii_case(k)).map(|(_, v)| v.as_str());
+                match health_api::mcp::http("POST", get("MCP-Protocol-Version"), body, health_api::mcp::Reach::All, &mut run) {
+                    (s, Some(r)) => (s, Body::Json(r)),
+                    (s, None) => (s, Body::Empty),
                 }
             }
             ("POST", p, _) if p.starts_with("/v1/op/") => {
