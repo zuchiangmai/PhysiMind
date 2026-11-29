@@ -21,8 +21,11 @@ use std::time::Duration;
 pub const PORT: u16 = 47651;
 /// The longest an opening lasts
 pub const MAX_MINUTES: i64 = 60;
-/// The CA's rules: 2 excludes every DNS name (1, unreleased, only constrained addresses)
-const CA_VERSION: u32 = 2;
+/// The CA's rules: 3 permits only 10/8, 172.16/12 and 192.168/16, excludes every name, and lasts two years
+/// (2 also allowed loopback and link-local and lasted 20 years; 1 didn't exclude names). Older ones are replaced.
+const CA_VERSION: u32 = 3;
+/// A CA this old is replaced at the next opening, well before it expires
+const CA_RENEW_MS: i64 = (health_connect::agent::CA_DAYS - 30) * 86_400_000;
 
 /// What the person chose on the page. Reading only, whatever the page sends: there is no write level here.
 #[derive(Debug, Deserialize)]
@@ -194,18 +197,32 @@ fn net_err(e: String) -> Error {
     Error::other("agent_interface", e)
 }
 
-/// This device's CA, made the first time (and again when made under older rules: the computer then needs the new
-/// certificate). Called under the profile lock.
-fn ca(profile: &Profile) -> Result<net::Ca> {
-    if let Some(c) = profile.vault.load()?.agent_ca.filter(|c| c.version == CA_VERSION) {
+/// The CA still to be used: made under the current rules and not close to expiring.
+fn current(c: &AgentCa, now_ms: i64) -> bool {
+    c.version == CA_VERSION && now_ms - c.made_ms < CA_RENEW_MS
+}
+
+/// This device's CA, made the first time, and again when it was made under older rules or is close to expiring
+/// (the computer then needs the new certificate). Called under the profile lock.
+fn ca(profile: &Profile, now_ms: i64) -> Result<net::Ca> {
+    if let Some(c) = profile.vault.load()?.agent_ca.filter(|c| current(c, now_ms)) {
         return Ok(net::Ca { cert_pem: c.cert_pem, key_pem: c.key_pem });
     }
+    new_ca(profile, now_ms)
+}
+
+/// A new CA in the vault, in place of the last one
+fn new_ca(profile: &Profile, now_ms: i64) -> Result<net::Ca> {
     let c = net::new_ca().map_err(net_err)?;
-    profile.vault.update(|s| {
-        s.agent_ca = Some(AgentCa { cert_pem: c.cert_pem.clone(), key_pem: c.key_pem.clone(), version: CA_VERSION });
-        Ok(())
-    })?;
+    store_ca(profile, &c, now_ms)?;
     Ok(c)
+}
+
+fn store_ca(profile: &Profile, c: &net::Ca, now_ms: i64) -> Result<()> {
+    profile.vault.update(|s| {
+        s.agent_ca = Some(AgentCa { cert_pem: c.cert_pem.clone(), key_pem: c.key_pem.clone(), version: CA_VERSION, made_ms: now_ms });
+        Ok(())
+    })
 }
 
 /// Openings a crash left behind (still live, made by an opening): revoked when the profile opens.
@@ -237,7 +254,7 @@ impl Runtime {
         let profile = p.as_ref().ok_or_else(|| self.closed_error())?;
         // one at a time: the last one ends here, under the same lock as the new one starts
         self.end_opening(Some(profile));
-        let ca = ca(profile)?;
+        let ca = ca(profile, now)?;
         // everything that can fail without a listener comes before the grant
         let fingerprint = net::fingerprint(&ca).map_err(net_err)?;
         let (grant, token) = profile.access.create(&spec.grant(now), now)?;
@@ -257,8 +274,14 @@ impl Runtime {
         let ca_pem = ca.cert_pem.clone();
         let serial = self.agent_serial.fetch_add(1, Ordering::SeqCst) + 1;
         let until_ms = grant.spec.expires_ms;
-        *self.opening() =
-            Some(Opening { grant_id: grant.id, until_ms, ca, door, ips: ips.clone(), tls, listener: Some(listener), error: None, serial });
+        // the app left while the person was confirming: open, but not listening until it is back
+        let listener = if self.agent_away.load(Ordering::SeqCst) {
+            listener.stop();
+            None
+        } else {
+            Some(listener)
+        };
+        *self.opening() = Some(Opening { grant_id: grant.id, until_ms, ca, door, ips: ips.clone(), tls, listener, error: None, serial });
         drop(p);
         self.watch_expiry(serial);
         self.emit("agent", json!({ "open": true }));
@@ -279,7 +302,16 @@ impl Runtime {
 
     /// Ends the opening with the profile already locked by the caller (`lock()` does it before closing the data).
     pub(crate) fn end_opening(&self, profile: Option<&Profile>) {
-        let Some(o) = self.opening().take() else { return };
+        self.end_opening_if(profile, None);
+    }
+
+    /// Ends the opening if it is opening `serial` (None: whichever is open).
+    fn end_opening_if(&self, profile: Option<&Profile>, serial: Option<u64>) {
+        let taken = {
+            let mut g = self.opening();
+            if serial.is_some_and(|s| g.as_ref().is_some_and(|o| o.serial != s)) { None } else { g.take() }
+        };
+        let Some(o) = taken else { return };
         if let Some(l) = &o.listener {
             l.stop();
         }
@@ -287,6 +319,16 @@ impl Runtime {
             let _ = profile.access.revoke(o.grant_id, (self.platform.now_ms)());
         }
         self.emit("agent", json!({ "open": false }));
+    }
+
+    /// A new certificate for this phone (the person thinks the old one went astray): ends an opening, and every
+    /// computer set up before needs the new certificate.
+    pub fn agent_new_ca(&self) -> Result<Value> {
+        let p = self.lock_profile();
+        let profile = p.as_ref().ok_or_else(|| self.closed_error())?;
+        self.end_opening(Some(profile));
+        let c = new_ca(profile, (self.platform.now_ms)())?;
+        Ok(json!({ "fingerprint": net::fingerprint(&c).map_err(net_err)? }))
     }
 
     /// Whether an opening is live (the shell keeps the screen on while it is).
@@ -347,8 +389,8 @@ impl Runtime {
         let p = self.lock_profile();
         let profile = p.as_ref().ok_or_else(|| self.closed_error())?;
         let ca = profile.vault.load()?.agent_ca;
-        // one made under older rules is replaced at the next opening: no fingerprint for it
-        let ca = ca.filter(|c| c.version == CA_VERSION);
+        // one made under older rules or close to expiring is replaced at the next opening: no fingerprint for it
+        let ca = ca.filter(|c| current(c, (self.platform.now_ms)()));
         let fingerprint = match &ca {
             Some(c) => Some(net::fingerprint(&net::Ca { cert_pem: c.cert_pem.clone(), key_pem: String::new() }).map_err(net_err)?),
             None => None,
@@ -399,7 +441,9 @@ impl Runtime {
                     return;
                 }
                 if over {
-                    rt.agent_close();
+                    // this opening only: one opened again in the meantime keeps going
+                    let p = rt.lock_profile();
+                    rt.end_opening_if(p.as_ref(), Some(serial));
                     return;
                 }
             }
@@ -488,6 +532,11 @@ mod tests {
         platform.offline = true;
         let rt = Runtime::new(platform, |_, _| {});
         rt.owner("runtime.init", &Value::Null, crate::Opts::default()).unwrap();
+        // the tests listen on 127.0.0.1, which a real CA doesn't allow
+        {
+            let p = rt.lock_profile();
+            store_ca(p.as_ref().unwrap(), &net::new_ca_for_loopback_tests().unwrap(), (rt.platform.now_ms)()).unwrap();
+        }
         let opened = rt.open_on(&spec(json!({ "groups": ["body"], "minutes": 15 })), vec![Ipv4Addr::LOCALHOST]).unwrap();
         let (token, ca_pem, url) =
             (opened["token"].as_str().unwrap(), opened["ca_pem"].as_str().unwrap(), opened["urls"][0].as_str().unwrap().to_string());
@@ -530,6 +579,11 @@ mod tests {
         let grants = rt.owner("grant.list", &json!({}), crate::Opts::default()).unwrap().value;
         assert!(grants.as_array().unwrap().iter().find(|g| g["id"] == first).unwrap()["revoked_ms"].is_i64());
         assert!(rt.agent_is_open());
+        // a new certificate ends the opening and changes the fingerprint
+        let before = rt.agent_status().unwrap()["fingerprint"].clone();
+        let renewed = rt.agent_new_ca().unwrap();
+        assert!(!rt.agent_is_open() && renewed["fingerprint"] != before);
+        assert_eq!(rt.agent_status().unwrap()["fingerprint"], renewed["fingerprint"]);
 
         // the data locks: the opening ends and its grant is revoked
         rt.lock();
@@ -537,6 +591,44 @@ mod tests {
         assert_eq!(rt.agent_status().unwrap()["open"], false);
         let grants = rt.owner("grant.list", &json!({}), crate::Opts::default()).unwrap().value;
         assert!(grants[0]["revoked_ms"].is_i64(), "{grants}");
+    }
+
+    #[test]
+    fn a_grant_sees_its_window_and_is_told_what_lies_outside() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut platform = crate::Platform::system(dir.path().into(), Box::new(Keys(Default::default())), None);
+        platform.offline = true;
+        let now = (platform.now_ms)();
+        let rt = Runtime::new(platform, |_, _| {});
+        let o = crate::Opts::default;
+        rt.owner("runtime.init", &Value::Null, o()).unwrap();
+        let day = 86_400_000;
+        // a weight 100 days ago (manual) and one 30 days ago
+        let enter = |at: i64, v: f64| {
+            let e = json!({ "entries": [{ "metric": "loinc:29463-7", "value": v, "unit": "kg", "at": { "ms": at, "tz_min": 0 } }] });
+            rt.owner("manual.enter", &e, o()).unwrap();
+        };
+        enter(now - 100 * day, 80.0);
+        enter(now - 30 * day, 79.0);
+        let grant = |window: Value| {
+            let g = json!({ "name": "t", "groups": ["body"], "detail": true, "window": window, "reports": false, "write": "none", "expires_ms": now + day });
+            rt.owner("grant.create", &g, o()).unwrap().value
+        };
+        // the last 7 days: no source has data in it, though there are older ones
+        let week = grant(json!({ "last_days": 7 }));
+        let tok = week["token"].as_str().unwrap();
+        assert_eq!(rt.agent(tok, "source.list", &json!({})).unwrap().value, json!([]));
+        let w = rt.agent(tok, "daily.query", &json!({ "metric": "loinc:29463-7" })).unwrap().withheld.unwrap();
+        assert_eq!((w["earlier_data"].clone(), w["later_data"].clone()), (json!(true), json!(false)));
+        // a range that ends 60 days ago: the reading after it is said to exist, not shown
+        let old = grant(json!({ "range": { "from_ms": now - 120 * day, "to_ms": now - 60 * day } }));
+        let w = rt.agent(old["token"].as_str().unwrap(), "daily.query", &json!({ "metric": "loinc:29463-7" })).unwrap().withheld.unwrap();
+        assert_eq!((w["earlier_data"].clone(), w["later_data"].clone()), (json!(false), json!(true)));
+        // a revoked grant's token is refused, and the refusal is recorded against it
+        rt.owner("grant.revoke", &json!({ "id": week["id"] }), o()).unwrap();
+        assert!(rt.agent(tok, "whoami", &json!({})).is_err());
+        let log = rt.owner("audit.list", &json!({ "grant_id": week["id"] }), o()).unwrap().value;
+        assert_eq!((log[0]["op"].clone(), log[0]["denied"].clone()), (json!("whoami"), json!(true)), "{log}");
     }
 
     #[test]

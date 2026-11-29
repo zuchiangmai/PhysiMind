@@ -190,6 +190,11 @@ impl AccessDb {
         Ok(())
     }
 
+    /// The grant a token was made for, live or not (to record a refused call by an ended grant).
+    pub fn grant_id_of(&self, token: &str) -> Result<Option<i64>> {
+        Ok(self.c.query_row("SELECT id FROM grant_ WHERE token_hash = ?", [hash(token)], |r| r.get(0)).optional()?)
+    }
+
     /// The live grant behind a token; anything else is `denied`.
     pub fn resolve(&self, token: &str, now_ms: i64) -> Result<Grant> {
         let row = self

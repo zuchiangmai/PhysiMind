@@ -73,6 +73,15 @@ impl<R: Runtime> NativePlatform<R> {
         Ok(a.ok)
     }
 
+    /// Copies a secret (an agent token, a setting holding one): iOS keeps it on this phone only (no Universal
+    /// Clipboard) for 10 minutes; Android marks it sensitive, so the clipboard preview and keyboards hide it.
+    pub fn copy_secret(&self, text: &str) -> Result<(), String> {
+        self.0
+            .run_mobile_plugin::<serde::de::IgnoredAny>("copySecret", serde_json::json!({ "text": text }))
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }
+
     /// Keeps the screen on (iOS: the idle timer off; Android: FLAG_KEEP_SCREEN_ON) while agents may read.
     pub fn keep_awake(&self, on: bool) -> Result<(), String> {
         self.0

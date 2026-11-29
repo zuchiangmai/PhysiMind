@@ -335,15 +335,18 @@ fn source_list(ctx: &mut Ctx, _: Empty) -> Result<Vec<Source>> {
     if ctx.grant().is_none() {
         return Ok(all);
     }
-    // Delegates: only {id, connector} of sources with daily data in scope; device ids never leave (grading §2.3).
-    let ids: Vec<i64> = match ctx.scope().ids(ctx.db())? {
-        Some(json) => ctx
-            .db()
-            .prepare("SELECT DISTINCT source_id FROM daily WHERE metric_id IN (SELECT value FROM json_each(?))")?
-            .query_map([json], |r| r.get(0))?
-            .collect::<std::result::Result<_, _>>()?,
-        None => all.iter().map(|s| s.id).collect(),
-    };
+    // Delegates: only {id, connector} of sources with daily data in scope (its groups and its window); device ids
+    // never leave (grading §2.3).
+    let (lo, hi) = ctx.scope().days();
+    let metrics = ctx.scope().ids(ctx.db())?;
+    let ids: Vec<i64> = ctx
+        .db()
+        .prepare(
+            "SELECT DISTINCT source_id FROM daily WHERE day BETWEEN ?1 AND ?2
+               AND (?3 IS NULL OR metric_id IN (SELECT value FROM json_each(?3)))",
+        )?
+        .query_map(health_core::rusqlite::params![lo, hi, metrics], |r| r.get(0))?
+        .collect::<std::result::Result<_, _>>()?;
     // nor sources this grant may not read (Apple Health, Health Connect, unless chosen)
     let hidden: Vec<i64> = match ctx.scope().hidden_sources(ctx.db())? {
         Some(json) => serde_json::from_str(&json)?,

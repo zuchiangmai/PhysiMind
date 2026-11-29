@@ -543,6 +543,17 @@ pub(crate) fn agent_status() -> Result<Value, Value> {
 }
 
 #[tauri::command]
+pub(crate) fn agent_new_ca() -> Result<Value, Value> {
+    Err(json!({ "code": "no_op", "message": "not on a computer" }))
+}
+
+#[tauri::command]
+pub(crate) fn copy_secret(text: String) -> Result<(), String> {
+    let _ = text;
+    Err("not on a computer".into())
+}
+
+#[tauri::command]
 pub(crate) fn agent_share_ca() -> Result<(), Value> {
     Err(json!({ "code": "no_op", "message": "not on a computer" }))
 }

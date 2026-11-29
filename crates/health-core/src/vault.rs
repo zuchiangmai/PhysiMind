@@ -57,7 +57,7 @@ pub struct State {
     #[serde(default, skip_serializing_if = "LabSelf::is_empty")]
     pub lab: LabSelf,
     /// The CA behind a phone's agent interface (PEM certificate and key): this device only, never synced, backed
-    /// up or handed over with the account. A computer that trusts it pins its certificate.
+    /// up or handed over with the account. A computer that trusts it checks its fingerprint against the phone's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent_ca: Option<AgentCa>,
 }
@@ -69,6 +69,9 @@ pub struct AgentCa {
     /// Which rules it was made under (health-runtime agent.rs `CA_VERSION`); an older one is replaced
     #[serde(default)]
     pub version: u32,
+    /// When it was made (UTC ms): replaced before it expires
+    #[serde(default)]
+    pub made_ms: i64,
 }
 
 /// What lab self-service keeps between visits. Each handle records the account and the profile it was made from:

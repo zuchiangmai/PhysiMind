@@ -154,6 +154,23 @@ extension PlatformPlugin {
   }
 }
 
+extension PlatformPlugin {
+  /// A secret on the clipboard: this phone only (no Universal Clipboard), gone after 10 minutes.
+  @objc public func copySecret(_ invoke: Invoke) throws {
+    let args = try invoke.parseArgs(SecretArgs.self)
+    DispatchQueue.main.async {
+      UIPasteboard.general.setItems(
+        [["public.utf8-plain-text": args.text]],
+        options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(600)])
+      invoke.resolve()
+    }
+  }
+}
+
+class SecretArgs: Decodable {
+  let text: String
+}
+
 class ConfirmArgs: Decodable {
   let title: String
   let message: String

@@ -537,6 +537,10 @@ export const agentClose = () => shell<void>("agent_close");
 export const agentStatus = () => shell<AgentStatus>("agent_status");
 /** The share sheet for the certificate a computer trusts to reach this phone. */
 export const agentShareCa = () => shell<void>("agent_share_ca");
+/** A new certificate (the opening ends; computers set up before need the new one). */
+export const agentNewCa = () => shell<{ fingerprint: string }>("agent_new_ca");
+/** Copies a secret natively: this phone only on iOS, marked sensitive on Android. */
+export const copySecret = (text: string) => shell<void>("copy_secret", { text });
 
 /** The opening changed: opened, closed, paused, something read or turned away. */
 export function onAgent(fn: () => void): () => void {

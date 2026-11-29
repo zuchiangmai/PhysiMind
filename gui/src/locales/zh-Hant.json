@@ -875,5 +875,9 @@
  "Open access…": "開放訪問…",
  "This phone's certificate: {{fp}}": "這臺手機的證書：{{fp}}",
  "For AI apps on this Wi-Fi, for a while": "讓同一 Wi-Fi 上的 AI 軟件讀取一段時間",
- "AI apps on the same Wi-Fi can read your health data only while you open Agent access (an hour at most), only what you chose there, and never change it. Every read is recorded there.": "同一 Wi-Fi 上的 AI 軟件只能在你開放“Agent 訪問”期間（最長一小時）讀取你在那裡選擇的健康數據，且不能修改。每次讀取都記錄在那裡。"
+ "AI apps on the same Wi-Fi can read your health data only while you open Agent access (an hour at most), only what you chose there, and never change it. Every read is recorded there.": "同一 Wi-Fi 上的 AI 軟件只能在你開放“Agent 訪問”期間（最長一小時）讀取你在那裡選擇的健康數據，且不能修改。每次讀取都記錄在那裡。",
+ "On the computer, check it is this phone's certificate: the fingerprint must be exactly the one below. If it isn't, don't use the file.": "在電腦上確認這是這臺手機的證書：指紋必須和下面的完全一致。不一致就不要使用這個文件。",
+ "Make a new certificate…": "生成新證書…",
+ "Computers you set up before stop trusting this phone until you send them the new certificate.": "之前設置過的電腦會不再信任這臺手機，直到你把新證書發給它們。",
+ "Make a new certificate": "生成新證書"
 }

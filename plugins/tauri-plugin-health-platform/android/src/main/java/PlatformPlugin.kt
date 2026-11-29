@@ -49,6 +49,11 @@ class ConfirmArgs {
 }
 
 @InvokeArg
+class SecretArgs {
+    lateinit var text: String
+}
+
+@InvokeArg
 class AwakeArgs {
     var on: Boolean = false
 }
@@ -208,13 +213,31 @@ class PlatformPlugin(private val activity: Activity) : Plugin(activity) {
                     invoke.resolve(JSObject().put("ok", ok))
                 }
             }
-            android.app.AlertDialog.Builder(activity)
+            val dialog = android.app.AlertDialog.Builder(activity)
                 .setTitle(args.title)
                 .setMessage(args.message)
                 .setPositiveButton(args.ok) { _, _ -> answer(true) }
                 .setNegativeButton(args.cancel) { _, _ -> answer(false) }
                 .setOnDismissListener { answer(false) }
                 .show()
+            // no tap on Allow through another app's overlay
+            dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE)?.filterTouchesWhenObscured = true
+        }
+    }
+
+    /** A secret on the clipboard, marked sensitive: the clipboard preview and keyboards don't show it. */
+    @Command
+    fun copySecret(invoke: Invoke) {
+        val args = invoke.parseArgs(SecretArgs::class.java)
+        activity.runOnUiThread {
+            val clip = android.content.ClipData.newPlainText("PhysiMind", args.text)
+            clip.description.extras = android.os.PersistableBundle().apply {
+                // ClipDescription.EXTRA_IS_SENSITIVE from Android 13; the same key is honoured before it
+                putBoolean("android.content.extra.IS_SENSITIVE", true)
+            }
+            val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            cm.setPrimaryClip(clip)
+            invoke.resolve()
         }
     }
 

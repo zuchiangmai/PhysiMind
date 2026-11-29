@@ -177,6 +177,18 @@ pub(crate) fn agent_status(app: AppHandle) -> std::result::Result<Value, Value> 
     runtime(&app)?.agent_status().map_err(|e| error_json(&e))
 }
 
+/// A new certificate for this phone: the opening ends, and computers set up before need the new one.
+#[tauri::command(async)]
+pub(crate) fn agent_new_ca(app: AppHandle) -> std::result::Result<Value, Value> {
+    runtime(&app)?.agent_new_ca().map_err(|e| error_json(&e))
+}
+
+/// Copies a secret (an agent token, a setting with one in it) the safe way for this platform.
+#[tauri::command(async)]
+pub(crate) fn copy_secret(app: AppHandle, text: String) -> std::result::Result<(), String> {
+    current(&app).health_platform().copy_secret(&text)
+}
+
 /// The share sheet for the CA certificate (public: what a computer trusts to reach this phone).
 #[tauri::command(async)]
 pub(crate) fn agent_share_ca(app: AppHandle) -> std::result::Result<(), Value> {

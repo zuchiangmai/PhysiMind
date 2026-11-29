@@ -25,44 +25,58 @@ pub struct Ca {
     pub key_pem: String,
 }
 
-/// The same name and constraints each time, so a leaf signed later names this CA as its issuer.
-fn ca_params() -> CertificateParams {
+/// How long a CA lasts; the runtime makes a new one before then
+pub const CA_DAYS: i64 = 730;
+
+/// The same name each time, so a leaf signed later names this CA as its issuer. `loopback`: tests only (127/8).
+fn ca_params(loopback: bool) -> CertificateParams {
     let mut p = CertificateParams::default();
     let mut dn = DistinguishedName::new();
     dn.push(DnType::CommonName, "PhysiMind agent access (this device)");
     p.distinguished_name = dn;
     p.is_ca = IsCa::Ca(BasicConstraints::Constrained(0));
     p.key_usages = vec![KeyUsagePurpose::KeyCertSign, KeyUsagePurpose::CrlSign];
-    // only private and loopback IPv4 addresses, and no names at all: trusted on a computer, it can't vouch for any
-    // site on the internet. Names must be excluded outright: an address-only permitted list leaves names unconstrained
+    // only the private IPv4 addresses the listener serves on (private_ipv4), and no names at all: trusted on a
+    // computer, it can't vouch for any site on the internet, nor for the computer's own local services. Names must be excluded outright: an address-only permitted list leaves names unconstrained
     // (RFC 5280), and an empty base excludes every name of its form.
     let v4 = |a: [u8; 4], m: [u8; 4]| GeneralSubtree::IpAddress(CidrSubnet::V4(a, m));
+    let mut permitted =
+        vec![v4([10, 0, 0, 0], [255, 0, 0, 0]), v4([172, 16, 0, 0], [255, 240, 0, 0]), v4([192, 168, 0, 0], [255, 255, 0, 0])];
+    if loopback {
+        permitted.push(v4([127, 0, 0, 0], [255, 0, 0, 0]));
+    }
     p.name_constraints = Some(NameConstraints {
-        permitted_subtrees: vec![
-            v4([10, 0, 0, 0], [255, 0, 0, 0]),
-            v4([172, 16, 0, 0], [255, 240, 0, 0]),
-            v4([192, 168, 0, 0], [255, 255, 0, 0]),
-            v4([169, 254, 0, 0], [255, 255, 0, 0]),
-            v4([127, 0, 0, 0], [255, 0, 0, 0]),
-        ],
+        permitted_subtrees: permitted,
         excluded_subtrees: vec![GeneralSubtree::DnsName(String::new()), GeneralSubtree::Rfc822Name(String::new())],
     });
-    p.not_before = rcgen::date_time_ymd(2026, 1, 1);
-    p.not_after = rcgen::date_time_ymd(2046, 1, 1);
+    let now = rcgen::date_time_ymd(1970, 1, 1) + Duration::from_secs(unix_now() as u64);
+    p.not_before = now - Duration::from_secs(86_400);
+    p.not_after = now + Duration::from_secs(CA_DAYS as u64 * 86_400);
     p
 }
 
-/// A new CA (P-256).
+/// A new CA (P-256), valid for CA_DAYS.
 pub fn new_ca() -> Result<Ca, String> {
+    make_ca(false)
+}
+
+/// A CA that also allows 127.0.0.1, for tests that listen there.
+#[doc(hidden)]
+pub fn new_ca_for_loopback_tests() -> Result<Ca, String> {
+    make_ca(true)
+}
+
+fn make_ca(loopback: bool) -> Result<Ca, String> {
     let key = KeyPair::generate_for(&PKCS_ECDSA_P256_SHA256).map_err(|e| e.to_string())?;
-    let cert = ca_params().self_signed(&key).map_err(|e| e.to_string())?;
+    let cert = ca_params(loopback).self_signed(&key).map_err(|e| e.to_string())?;
     Ok(Ca { cert_pem: cert.pem(), key_pem: key.serialize_pem() })
 }
 
-/// The CA certificate's SHA-256 (hex): what a computer pins.
+/// The CA certificate's SHA-256, as OpenSSL prints it (`openssl x509 -noout -fingerprint -sha256`: AB:CD:…), so
+/// the person can compare it on the computer.
 pub fn fingerprint(ca: &Ca) -> Result<String, String> {
     let der = pem_der(&ca.cert_pem)?;
-    Ok(hex::encode(Sha256::digest(der)))
+    Ok(Sha256::digest(der).iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(":"))
 }
 
 fn pem_der(pem: &str) -> Result<Vec<u8>, String> {
@@ -74,7 +88,7 @@ fn pem_der(pem: &str) -> Result<Vec<u8>, String> {
 /// `minutes` and a little more (clocks differ). The chain is the leaf and the CA.
 pub fn leaf(ca: &Ca, ips: &[Ipv4Addr], minutes: i64) -> Result<(Vec<CertificateDer<'static>>, PrivateKeyDer<'static>), String> {
     let ca_key = KeyPair::from_pem(&ca.key_pem).map_err(|e| e.to_string())?;
-    let issuer = Issuer::new(ca_params(), ca_key);
+    let issuer = Issuer::new(ca_params(false), ca_key);
     let key = KeyPair::generate_for(&PKCS_ECDSA_P256_SHA256).map_err(|e| e.to_string())?;
     let mut p = CertificateParams::default();
     let mut dn = DistinguishedName::new();
@@ -126,20 +140,27 @@ const HEAD_WITHIN: Duration = Duration::from_secs(5);
 const BODY_WITHIN: Duration = Duration::from_secs(10);
 const REFUSED_DELAY: Duration = Duration::from_millis(500);
 
+/// The connections being served, by a number of their own: what `stop` cuts off
+type Conns = Arc<Mutex<HashMap<u64, TcpStream>>>;
+
 /// Listening on some addresses until stopped (or dropped).
 pub struct Listener {
     stop: Arc<AtomicBool>,
     threads: Mutex<Vec<std::thread::JoinHandle<()>>>,
+    conns: Conns,
     pub addrs: Vec<SocketAddr>,
 }
 
 impl Listener {
-    /// Stops accepting and waits until the listening sockets are closed (the same port can be taken again at once).
-    /// A request already in progress finishes on its own.
+    /// Stops accepting, waits until the listening sockets are closed (the same port can be taken again at once) and
+    /// cuts off every connection still open: nothing is answered once stopped (the app in the background).
     pub fn stop(&self) {
         self.stop.store(true, Ordering::SeqCst);
         for t in self.threads.lock().unwrap_or_else(|e| e.into_inner()).drain(..) {
             let _ = t.join();
+        }
+        for (_, c) in self.conns.lock().unwrap_or_else(|e| e.into_inner()).drain() {
+            let _ = c.shutdown(std::net::Shutdown::Both);
         }
     }
 }
@@ -175,6 +196,8 @@ impl Drop for Listener {
 pub fn listen(ips: &[Ipv4Addr], port: u16, tls: Arc<rustls::ServerConfig>, d: Arc<dyn Dispatch>) -> Result<Listener, String> {
     let stop = Arc::new(AtomicBool::new(false));
     let open: Arc<Mutex<HashMap<IpAddr, usize>>> = Arc::default();
+    let conns: Conns = Arc::default();
+    let next = Arc::new(std::sync::atomic::AtomicU64::new(0));
     let mut addrs = Vec::new();
     let mut sockets = Vec::new();
     for ip in ips {
@@ -185,7 +208,7 @@ pub fn listen(ips: &[Ipv4Addr], port: u16, tls: Arc<rustls::ServerConfig>, d: Ar
     }
     let mut threads = Vec::new();
     for l in sockets {
-        let (stop, open, tls, d) = (stop.clone(), open.clone(), tls.clone(), d.clone());
+        let (stop, open, conns, next, tls, d) = (stop.clone(), open.clone(), conns.clone(), next.clone(), tls.clone(), d.clone());
         threads.push(std::thread::spawn(move || {
             while !stop.load(Ordering::SeqCst) {
                 match l.accept() {
@@ -193,16 +216,20 @@ pub fn listen(ips: &[Ipv4Addr], port: u16, tls: Arc<rustls::ServerConfig>, d: Ar
                         {
                             let mut o = open.lock().unwrap_or_else(|e| e.into_inner());
                             let total: usize = o.values().sum();
-                            let mine = o.entry(peer.ip()).or_default();
-                            if total >= MAX_CONNECTIONS || *mine >= PER_PEER {
+                            // a peer turned away leaves no entry behind
+                            if total >= MAX_CONNECTIONS || o.get(&peer.ip()).copied().unwrap_or(0) >= PER_PEER {
                                 continue; // dropped: too many at once
                             }
-                            *mine += 1;
+                            *o.entry(peer.ip()).or_default() += 1;
                         }
-                        let (open, tls, d) = (open.clone(), tls.clone(), d.clone());
+                        let id = next.fetch_add(1, Ordering::SeqCst);
+                        if let Ok(c) = s.try_clone() {
+                            conns.lock().unwrap_or_else(|e| e.into_inner()).insert(id, c);
+                        }
+                        let (open, conns, tls, d) = (open.clone(), conns.clone(), tls.clone(), d.clone());
                         std::thread::spawn(move || {
                             // the slot is given back even if serving panics
-                            let _slot = Slot(open, peer.ip());
+                            let _slot = Slot { open, conns, peer: peer.ip(), id };
                             let _ = serve(s, tls, d.as_ref());
                         });
                     }
@@ -212,35 +239,77 @@ pub fn listen(ips: &[Ipv4Addr], port: u16, tls: Arc<rustls::ServerConfig>, d: Ar
             }
         }));
     }
-    Ok(Listener { stop, threads: Mutex::new(threads), addrs })
+    Ok(Listener { stop, threads: Mutex::new(threads), conns, addrs })
 }
 
-/// A connection's place in the counts, given back when it ends
-struct Slot(Arc<Mutex<HashMap<IpAddr, usize>>>, IpAddr);
+/// A connection's place in the counts and the list `stop` cuts off, given back when it ends
+struct Slot {
+    open: Arc<Mutex<HashMap<IpAddr, usize>>>,
+    conns: Conns,
+    peer: IpAddr,
+    id: u64,
+}
 
 impl Drop for Slot {
     fn drop(&mut self) {
-        let mut o = self.0.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(n) = o.get_mut(&self.1) {
+        self.conns.lock().unwrap_or_else(|e| e.into_inner()).remove(&self.id);
+        let mut o = self.open.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(n) = o.get_mut(&self.peer) {
             *n = n.saturating_sub(1);
             if *n == 0 {
-                o.remove(&self.1);
+                o.remove(&self.peer);
             }
         }
     }
 }
 
+/// The socket under TLS, with one deadline for all its reads and writes. rustls reads the socket in a loop, so a
+/// timeout set once would start again with every byte a slow peer trickles in; this checks the time left before
+/// each read and write.
+struct Timed {
+    s: TcpStream,
+    until: Instant,
+}
+
+impl Timed {
+    fn left(&self) -> std::io::Result<Duration> {
+        self.until
+            .checked_duration_since(Instant::now())
+            .filter(|d| !d.is_zero())
+            .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::TimedOut, "deadline"))
+    }
+}
+
+impl Read for Timed {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        self.s.set_read_timeout(Some(self.left()?))?;
+        self.s.read(buf)
+    }
+}
+
+impl Write for Timed {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.s.set_write_timeout(Some(self.left()?))?;
+        self.s.write(buf)
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.s.flush()
+    }
+}
+
+type Tls = rustls::StreamOwned<rustls::ServerConnection, Timed>;
+
 /// One connection, one request, then closed.
 fn serve(s: TcpStream, tls: Arc<rustls::ServerConfig>, d: &dyn Dispatch) -> Result<(), String> {
     s.set_nonblocking(false).map_err(|e| e.to_string())?;
-    // a peer that stops reading can't hold the handshake's writes either
-    s.set_write_timeout(Some(BODY_WITHIN)).map_err(|e| e.to_string())?;
     let local = s.local_addr().map_err(|e| e.to_string())?;
-    let started = Instant::now();
+    // the handshake and the head within HEAD_WITHIN of the connection, however slowly the bytes come
     let conn = rustls::ServerConnection::new(tls).map_err(|e| e.to_string())?;
-    let mut t = rustls::StreamOwned::new(conn, s);
-    let (status, body) = match request(&mut t, local, started, d) {
+    let mut t: Tls = rustls::StreamOwned::new(conn, Timed { s, until: Instant::now() + HEAD_WITHIN });
+    let (status, body) = match request(&mut t, local, d) {
         Ok(r) => r,
+        // no TLS session yet: there is no one to answer (writing would wait for the handshake again), just close
+        Err(_) if t.conn.is_handshaking() => return Ok(()),
         Err(Bad(status)) => (status, None),
     };
     let text = body.map(|b| b.to_string()).unwrap_or_default();
@@ -261,7 +330,7 @@ fn serve(s: TcpStream, tls: Arc<rustls::ServerConfig>, d: &dyn Dispatch) -> Resu
         text.len(),
         if status == 405 { "Allow: POST\r\n" } else { "" }
     );
-    t.get_ref().set_write_timeout(Some(BODY_WITHIN)).ok();
+    t.sock.until = Instant::now() + BODY_WITHIN;
     t.write_all(head.as_bytes()).and_then(|_| t.write_all(text.as_bytes())).and_then(|_| t.flush()).map_err(|e| e.to_string())?;
     t.conn.send_close_notify();
     let _ = t.flush();
@@ -270,20 +339,13 @@ fn serve(s: TcpStream, tls: Arc<rustls::ServerConfig>, d: &dyn Dispatch) -> Resu
 
 struct Bad(u16);
 
-/// Reads until `until` (a deadline) or `limit` bytes, whatever arrives first.
-fn read_some(t: &mut rustls::StreamOwned<rustls::ServerConnection, TcpStream>, buf: &mut [u8], until: Instant) -> Result<usize, Bad> {
-    let left = until.checked_duration_since(Instant::now()).ok_or(Bad(408))?;
-    t.get_ref().set_read_timeout(Some(left.max(Duration::from_millis(1)))).map_err(|_| Bad(400))?;
+/// Some bytes, within the stream's deadline.
+fn read_some(t: &mut Tls, buf: &mut [u8]) -> Result<usize, Bad> {
     t.read(buf)
         .map_err(|e| if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) { Bad(408) } else { Bad(400) })
 }
 
-fn request(
-    t: &mut rustls::StreamOwned<rustls::ServerConnection, TcpStream>,
-    local: SocketAddr,
-    started: Instant,
-    d: &dyn Dispatch,
-) -> Result<(u16, Option<Value>), Bad> {
+fn request(t: &mut Tls, local: SocketAddr, d: &dyn Dispatch) -> Result<(u16, Option<Value>), Bad> {
     // the head, handshake included, within its time
     let mut buf = Vec::with_capacity(1024);
     let mut chunk = [0u8; 2048];
@@ -294,7 +356,7 @@ fn request(
         if buf.len() > MAX_HEADERS {
             return Err(Bad(413));
         }
-        let n = read_some(t, &mut chunk, started + HEAD_WITHIN)?;
+        let n = read_some(t, &mut chunk)?;
         if n == 0 {
             return Err(Bad(400));
         }
@@ -338,9 +400,9 @@ fn request(
         return Err(Bad(413));
     }
     let mut body = buf[head_end..].to_vec();
-    let body_until = Instant::now() + BODY_WITHIN;
+    t.sock.until = Instant::now() + BODY_WITHIN;
     while body.len() < len {
-        let n = read_some(t, &mut chunk, body_until)?;
+        let n = read_some(t, &mut chunk)?;
         if n == 0 {
             return Err(Bad(400));
         }
@@ -405,7 +467,7 @@ mod tests {
 
     #[test]
     fn only_the_openings_token_without_origin_at_its_own_address() {
-        let ca = new_ca().unwrap();
+        let ca = new_ca_for_loopback_tests().unwrap();
         let (chain, key) = leaf(&ca, &[Ipv4Addr::LOCALHOST], 15).unwrap();
         let fake = Arc::new(Fake { refused: AtomicUsize::new(0) });
         let l = listen(&[Ipv4Addr::LOCALHOST], 0, tls_config(chain, key).unwrap(), fake.clone()).unwrap();
@@ -448,6 +510,55 @@ mod tests {
         drop(TcpListener::bind(addr).expect("the port is free after stop"));
     }
 
+    /// Waits until the server closes `c` (EOF or reset), up to `max`; how long it took
+    fn closed_within(c: &mut TcpStream, max: Duration, mut tick: impl FnMut(&mut TcpStream)) -> Option<Duration> {
+        let t0 = Instant::now();
+        c.set_read_timeout(Some(Duration::from_millis(200))).unwrap();
+        while t0.elapsed() < max {
+            tick(c);
+            let mut b = [0u8; 64];
+            match c.read(&mut b) {
+                Ok(0) => return Some(t0.elapsed()),
+                Ok(_) => {}
+                Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => {}
+                Err(_) => return Some(t0.elapsed()),
+            }
+        }
+        None
+    }
+
+    #[test]
+    fn a_slow_sender_is_cut_off_and_stop_cuts_everyone() {
+        let ca = new_ca_for_loopback_tests().unwrap();
+        let (chain, key) = leaf(&ca, &[Ipv4Addr::LOCALHOST], 15).unwrap();
+        let l =
+            listen(&[Ipv4Addr::LOCALHOST], 0, tls_config(chain, key).unwrap(), Arc::new(Fake { refused: AtomicUsize::new(0) })).unwrap();
+        let addr = l.addrs[0];
+        // a real ClientHello, a byte at a time: every single read is short, the whole isn't
+        let name = rustls::pki_types::ServerName::IpAddress(addr.ip().into());
+        let mut hello = Vec::new();
+        rustls::ClientConnection::new(client(&ca), name).unwrap().write_tls(&mut hello).unwrap();
+        let mut slow = TcpStream::connect(addr).unwrap();
+        let mut sent = 0;
+        let took = closed_within(&mut slow, Duration::from_secs(9), |c| {
+            if sent < hello.len() {
+                let _ = c.write_all(&hello[sent..sent + 1]);
+                sent += 1;
+            }
+        });
+        assert!(sent < hello.len(), "the hello must outlast the deadline");
+        // closed by the deadline, not by a parse error
+        assert!(
+            took.is_some_and(|t| t > HEAD_WITHIN - Duration::from_secs(1) && t < HEAD_WITHIN + Duration::from_secs(2)),
+            "closed after {took:?}"
+        );
+        // a connection still open when stopped is cut off at once
+        let mut idle = TcpStream::connect(addr).unwrap();
+        std::thread::sleep(Duration::from_millis(300));
+        l.stop();
+        assert!(closed_within(&mut idle, Duration::from_secs(1), |_| {}).is_some());
+    }
+
     #[test]
     fn the_ca_vouches_for_private_addresses_only() {
         use rustls::client::danger::ServerCertVerifier;
@@ -469,13 +580,15 @@ mod tests {
         assert!(check(Ipv4Addr::new(10, 0, 0, 5)));
         // a public address, signed by the same CA: refused by its name constraints
         assert!(!check(Ipv4Addr::new(8, 8, 8, 8)));
+        // nor the computer's own loopback or link-local services
+        assert!(!check(Ipv4Addr::LOCALHOST) && !check(Ipv4Addr::new(169, 254, 1, 1)));
         // and any site's name: a leaf for bank.example from this CA is refused too
         let ca_key = KeyPair::from_pem(&ca.key_pem).unwrap();
-        let issuer = Issuer::new(ca_params(), ca_key);
+        let issuer = Issuer::new(ca_params(false), ca_key);
         let key = KeyPair::generate_for(&PKCS_ECDSA_P256_SHA256).unwrap();
         let named = CertificateParams::new(vec!["bank.example".to_string()]).unwrap().signed_by(&key, &issuer).unwrap();
         let name = rustls::pki_types::ServerName::try_from("bank.example").unwrap();
         assert!(verifier.verify_server_cert(named.der(), &[], &name, &[], rustls::pki_types::UnixTime::now()).is_err());
-        assert_eq!(fingerprint(&ca).unwrap().len(), 64);
+        assert_eq!(fingerprint(&ca).unwrap().len(), 32 * 3 - 1);
     }
 }

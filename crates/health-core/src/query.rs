@@ -437,6 +437,9 @@ pub struct Withheld {
     pub metrics: i64,
     /// Granted metrics have data before the window
     pub earlier_data: bool,
+    /// Granted metrics have data after the window (a date range that ends)
+    #[serde(default)]
+    pub later_data: bool,
     /// Data from Apple Health or Health Connect, not in this grant
     #[serde(default)]
     pub system_health: bool,
@@ -454,13 +457,26 @@ pub fn withheld(c: &Db, scope: &Scope) -> Result<Withheld> {
             [],
         )?
         .is_some();
-    let mut w = Withheld { metrics: 0, earlier_data: false, system_health };
+    let mut w = Withheld { metrics: 0, earlier_data: false, later_data: false, system_health };
+    // outside the window counts only what a longer window would show: not the sources this scope hides
+    let hidden = scope.hidden_sources(c)?.unwrap_or_else(|| "[]".into());
+    let outside = |id: i64, cmp: &str, at: i64| -> Result<bool> {
+        let sql = format!(
+            "SELECT 1 FROM v_observation WHERE metric_id = ?1 AND start_ms {cmp} ?2
+               AND source_id NOT IN (SELECT value FROM json_each(?3)) LIMIT 1"
+        );
+        Ok(one::<i64>(c, &sql, rusqlite::params![id, at, hidden])?.is_some())
+    };
     for (id, code) in with_data {
         if !scope.allows(&code) {
             w.metrics += 1;
-        } else if !w.earlier_data && scope.from_ms > i64::MIN {
-            w.earlier_data =
-                one::<i64>(c, "SELECT 1 FROM v_observation WHERE metric_id = ? AND start_ms < ? LIMIT 1", [id, scope.from_ms])?.is_some();
+            continue;
+        }
+        if !w.earlier_data && scope.from_ms > i64::MIN {
+            w.earlier_data = outside(id, "<", scope.from_ms)?;
+        }
+        if !w.later_data && scope.to_ms < i64::MAX {
+            w.later_data = outside(id, ">", scope.to_ms)?;
         }
     }
     Ok(w)

@@ -277,29 +277,41 @@ impl Runtime {
 
     /// A call by an agent. The token is resolved here; the op table decides what the grant may call. Network ops
     /// are never available to agents (refused and audited).
+    /// The grant is resolved and the call runs under one hold of the profile lock: a grant revoked meanwhile (an
+    /// opening closed) can't let a call through.
     pub fn agent(&self, token: &str, name: &str, req: &Value) -> Result<Outcome> {
         self.expire(false);
-        let grant = {
-            let p = self.lock_profile();
-            let profile = p.as_ref().ok_or_else(|| self.closed_error())?;
-            let grant = profile.access.resolve(token, (self.platform.now_ms)())?;
-            if health_api::account::find_net(name).is_some() {
-                let a = health_core::access::Audit {
-                    at: (self.platform.now_ms)(),
-                    grant_id: grant.id,
-                    op: name.into(),
-                    metrics: vec![],
-                    from_ms: None,
-                    to_ms: None,
-                    rows: 0,
-                    denied: true,
-                };
-                profile.access.record(&a)?;
-                return Err(Error::new(Kind::Denied, "denied", "not available to delegates"));
-            }
-            grant
+        let p = self.lock_profile();
+        let profile = p.as_ref().ok_or_else(|| self.closed_error())?;
+        let now = (self.platform.now_ms)();
+        let refused = |grant_id: i64| {
+            let a = health_core::access::Audit {
+                at: now,
+                grant_id,
+                op: name.into(),
+                metrics: vec![],
+                from_ms: None,
+                to_ms: None,
+                rows: 0,
+                denied: true,
+            };
+            profile.access.record(&a)
         };
-        self.run(Caller::Delegate(grant), name, req, Opts::default())
+        let grant = match profile.access.resolve(token, now) {
+            Ok(g) => g,
+            Err(e) => {
+                // a known token whose grant ended (revoked, expired) is recorded as refused; a stranger's isn't
+                if let Some(id) = profile.access.grant_id_of(token)? {
+                    refused(id)?;
+                }
+                return Err(e);
+            }
+        };
+        if health_api::account::find_net(name).is_some() {
+            refused(grant.id)?;
+            return Err(Error::new(Kind::Denied, "denied", "not available to delegates"));
+        }
+        self.run_in(p, Caller::Delegate(grant), name, req, Opts::default())
     }
 
     /// Opens a locked profile. Shells call this after their own gate (biometrics, a passphrase); `keys` overrides
@@ -488,9 +500,14 @@ impl Runtime {
     }
 
     fn run(&self, caller: Caller, name: &str, req: &Value, opts: Opts) -> Result<Outcome> {
+        let p = self.lock_profile();
+        self.run_in(p, caller, name, req, opts)
+    }
+
+    /// `run` with the profile already locked by the caller.
+    fn run_in(&self, p: MutexGuard<'_, Option<Profile>>, caller: Caller, name: &str, req: &Value, opts: Opts) -> Result<Outcome> {
         let write = health_api::find(name)?.write;
         let owner = matches!(caller, Caller::Owner);
-        let p = self.lock_profile();
         let profile = p.as_ref().ok_or_else(|| self.closed_error())?;
         let mut ctx = Ctx::new(profile, (self.platform.now_ms)(), caller);
         ctx.dry_run = owner && opts.dry_run;
