@@ -20,7 +20,9 @@ Every build carries two (owner, 2026-11-29):
   App Store Connect or published as an APK, including a rebuild of the same version (a TestFlight build sent again
   after review, say). It is Android's `versionCode` (`bundle.android.versionCode`) and iOS's `CFBundleVersion`
   (`bundle.iOS.bundleVersion`, `CFBundleVersion` in `gen/apple/project.yml` and
-  `gen/apple/health-app_iOS/Info.plist`). It never goes down: Android refuses to install a lower `versionCode` over a
+  `gen/apple/health-app_iOS/Info.plist`). The Live Activity extension carries the same version and build number
+  (the `AgentActivity` target in `gen/apple/project.yml` and `gen/apple/AgentActivity/Info.plist`): App Store Connect
+  refuses an extension whose numbers differ from the app's. It never goes down: Android refuses to install a lower `versionCode` over a
   higher one, and App Store Connect refuses a build number it has had. Note each release's pair in its GitHub
   release notes, for example `0.1.0 (1)`.
 
@@ -48,7 +50,7 @@ The download is opened only if its URL starts with `https://github.com/zuchiangm
 ## Making one
 
 1. Set `version` in `gui/src-tauri/tauri.conf.json` (and `CFBundleShortVersionString` in `gen/apple/project.yml`),
-   and raise the build number by 1 in the four places above.
+   and raise the build number by 1 in the places above (the extension's included).
 2. Build the signed APK: `(cd gui && npx tauri android build --apk --target aarch64)`, with `HEALTH_ANDROID_KEYSTORE`,
    `HEALTH_ANDROID_KEY_ALIAS` and `HEALTH_ANDROID_KEYSTORE_PASSWORD` (and `HEALTH_ANDROID_KEY_PASSWORD` if the key has
    its own) set in the environment: `gen/android/app/build.gradle.kts` signs the release with them. The commands are

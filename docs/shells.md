@@ -80,6 +80,12 @@ plugins/tauri-plugin-health-platform   native services for mobile (now: root key
   only, `tools/list` / `tools/call` examples, and the rules (read only, `withheld` isn't none, keep nothing, what 403
   or no connection means); it is copied with `copy_secret`. A test runs its commands with curl against the listener.
   Listening doesn't trigger iOS's local network prompt; guest and office networks that isolate clients block it.
+  While access is open an indicator shows outside the app, like a hotspot's, and opens the page (`physimind://agents`)
+  when tapped: on iOS a Live Activity (the `AgentActivity` widget extension in `gen/apple`, Dynamic Island and lock
+  screen; the plugin starts, updates and ends it), on Android an ongoing, silent notification with a status bar mark
+  (the notification permission is asked before access opens). Both count down to the end and say when access is
+  paused; `mobile.rs` `show_agent_state` drives them and the screen's keep-awake from the runtime's `agent` events,
+  in words from `agent::indicator_text`.
 - The camera permission text is in `Info.ios.plist` (merged by Tauri) and `gen/apple/project.yml`.
 - Apple Health / Health Connect (plan in the owner's notes; `health-runtime/src/syshealth.rs`): one device of the
   person's reads the phone's store into the data and writes the lab's body composition back; the platform plugin only

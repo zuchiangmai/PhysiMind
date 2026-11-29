@@ -10,33 +10,64 @@
 		0C4864B6A2369F909E3631F6 /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E879632D196AC51D6567DD08 /* QuartzCore.framework */; };
 		37841E29AA9883B40E4B622E /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = B5510791F3E18318120966E1 /* LaunchScreen.storyboard */; };
 		40FE8A740EAA7664AC2D310B /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = C4FF95EF9D789E966EDBECC1 /* InfoPlist.strings */; };
+		41FC37DB727178011FAE6F28 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 16188FC4083460D46FE0986C /* SwiftUI.framework */; };
 		4649B2978833FBDF12EBA77E /* libapp.a in Frameworks */ = {isa = PBXBuildFile; fileRef = ED4F555A812485421D9FA4F7 /* libapp.a */; };
+		54866D88AEAD684FCF15288C /* AgentActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B99C2903FD9A7FA85456844 /* AgentActivity.swift */; };
 		60DF7BD9337160494CE860AB /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F1313E00167C7853BD02E3C7 /* Metal.framework */; };
 		6E26A172F5468539AE7D166A /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1A684A04B4091BF004DBB328 /* MetalKit.framework */; };
 		83E8745C66FB053576A30F53 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = B645A77AA5EA957DF1393F88 /* InfoPlist.strings */; };
-		5A1C0E7D2B4F6A8C9E0D1F22 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 5A1C0E7D2B4F6A8C9E0D1F21 /* PrivacyInfo.xcprivacy */; };
+		84DED851052BFC7A0E68E608 /* AgentActivity.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = FE0E487AF09AE2383F7D2D9D /* AgentActivity.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		C1021D17A167149D7F6172EE /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F1258E18859CB4B5F33E5E33 /* Assets.xcassets */; };
 		C5FCD9C6E07B7773B68A3940 /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E3A7DDD9AF0345BBA924A6B0 /* WebKit.framework */; };
 		DA019BCEDDA280761E0FF4FE /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 775723BF2742943847829CE3 /* CoreGraphics.framework */; };
 		DF92A7C63044CD5E3B3F7160 /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 48B4F23A06C485F4A0019EAB /* Security.framework */; };
 		DFFC3435EA31B9E4B492C313 /* assets in Resources */ = {isa = PBXBuildFile; fileRef = E916DF4F0B563D206A792A8C /* assets */; };
 		F38B5EFD5FACA8AEBCB8BF36 /* main.mm in Sources */ = {isa = PBXBuildFile; fileRef = FB85E472A72021597BE235FA /* main.mm */; };
+		FBBCBCD9C248085B13C40E21 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F60A6F2B1CEAE0A2DFF9590E /* WidgetKit.framework */; };
 		FD3BB7FC39983FD5D1A66633 /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B425DAF3509D72332AF5E8 /* UIKit.framework */; };
+		FD52961A21F891587318A36A /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 5A0D658E23CCB0ECBFB4D108 /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		01CFEA723157940FD00418D3 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B4DA92EF9F461805543A31DB /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 12B41C4019EFF7F0DB8F3E71;
+			remoteInfo = AgentActivity;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		06544100BBCA9D9DEFA3118D /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				84DED851052BFC7A0E68E608 /* AgentActivity.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		16188FC4083460D46FE0986C /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
 		1A684A04B4091BF004DBB328 /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = System/Library/Frameworks/MetalKit.framework; sourceTree = SDKROOT; };
 		1D021C6EC9190F8C479E64F1 /* lib.rs */ = {isa = PBXFileReference; path = lib.rs; sourceTree = "<group>"; };
 		48B4F23A06C485F4A0019EAB /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = System/Library/Frameworks/Security.framework; sourceTree = SDKROOT; };
 		4F4E9B40F79FF9C380F3A734 /* clients.rs */ = {isa = PBXFileReference; path = clients.rs; sourceTree = "<group>"; };
+		5A0D658E23CCB0ECBFB4D108 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		775723BF2742943847829CE3 /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
 		808C34F16DD77412AA14239D /* health-app_iOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = "health-app_iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		81B0B0B01EF954B57C5533F0 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		8B99C2903FD9A7FA85456844 /* AgentActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentActivity.swift; sourceTree = "<group>"; };
 		8E02C6E0A9657DB2F4987BB6 /* bindings.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = bindings.h; sourceTree = "<group>"; };
+		92E79E780F32381AA4B2FB27 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		A1B425DAF3509D72332AF5E8 /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
 		B5510791F3E18318120966E1 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
 		B645A77AA5EA957DF1393F88 /* InfoPlist.strings */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = InfoPlist.strings; path = "zh-Hant.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
-		5A1C0E7D2B4F6A8C9E0D1F21 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		BAE802FE2FC2E4F06B916977 /* desktop.rs */ = {isa = PBXFileReference; path = desktop.rs; sourceTree = "<group>"; };
 		C2D3E4BE89BAEC9280E569D4 /* mobile.rs */ = {isa = PBXFileReference; path = mobile.rs; sourceTree = "<group>"; };
 		C4FF95EF9D789E966EDBECC1 /* InfoPlist.strings */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = InfoPlist.strings; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
@@ -47,11 +78,22 @@
 		ED4F555A812485421D9FA4F7 /* libapp.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; path = libapp.a; sourceTree = "<group>"; };
 		F1258E18859CB4B5F33E5E33 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		F1313E00167C7853BD02E3C7 /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
+		F60A6F2B1CEAE0A2DFF9590E /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		FB85E472A72021597BE235FA /* main.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = main.mm; sourceTree = "<group>"; };
 		FD92D4C35260A7D96487F26D /* health-app_iOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "health-app_iOS.entitlements"; sourceTree = "<group>"; };
+		FE0E487AF09AE2383F7D2D9D /* AgentActivity.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = AgentActivity.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		7BCF6DF6FE029E7023CA421C /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				FBBCBCD9C248085B13C40E21 /* WidgetKit.framework in Frameworks */,
+				41FC37DB727178011FAE6F28 /* SwiftUI.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		ADCFB9D95058AC372F95CE7B /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -104,6 +146,7 @@
 				E916DF4F0B563D206A792A8C /* assets */,
 				F1258E18859CB4B5F33E5E33 /* Assets.xcassets */,
 				B5510791F3E18318120966E1 /* LaunchScreen.storyboard */,
+				FB27292F5972996A6B6DC01F /* AgentActivity */,
 				10BF00D7B767B4E62D2A5E97 /* Externals */,
 				6EAF394D6423CE1EFBE3961B /* health-app_iOS */,
 				B3342F3AD81C26C97BBC06B3 /* Sources */,
@@ -120,7 +163,7 @@
 				81B0B0B01EF954B57C5533F0 /* Info.plist */,
 				C4FF95EF9D789E966EDBECC1 /* InfoPlist.strings */,
 				B645A77AA5EA957DF1393F88 /* InfoPlist.strings */,
-				5A1C0E7D2B4F6A8C9E0D1F21 /* PrivacyInfo.xcprivacy */,
+				5A0D658E23CCB0ECBFB4D108 /* PrivacyInfo.xcprivacy */,
 			);
 			path = "health-app_iOS";
 			sourceTree = "<group>";
@@ -142,8 +185,10 @@
 				1A684A04B4091BF004DBB328 /* MetalKit.framework */,
 				E879632D196AC51D6567DD08 /* QuartzCore.framework */,
 				48B4F23A06C485F4A0019EAB /* Security.framework */,
+				16188FC4083460D46FE0986C /* SwiftUI.framework */,
 				A1B425DAF3509D72332AF5E8 /* UIKit.framework */,
 				E3A7DDD9AF0345BBA924A6B0 /* WebKit.framework */,
+				F60A6F2B1CEAE0A2DFF9590E /* WidgetKit.framework */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -151,6 +196,7 @@
 		CFADD48913116AE76C1B86C2 /* Products */ = {
 			isa = PBXGroup;
 			children = (
+				FE0E487AF09AE2383F7D2D9D /* AgentActivity.appex */,
 				808C34F16DD77412AA14239D /* health-app_iOS.app */,
 			);
 			name = Products;
@@ -165,14 +211,23 @@
 			path = "health-app";
 			sourceTree = "<group>";
 		};
-		"TEMP_1BF15CDC-FE5C-41B0-893C-9589FD598140" /* x86_64 */ = {
+		FB27292F5972996A6B6DC01F /* AgentActivity */ = {
+			isa = PBXGroup;
+			children = (
+				8B99C2903FD9A7FA85456844 /* AgentActivity.swift */,
+				92E79E780F32381AA4B2FB27 /* Info.plist */,
+			);
+			path = AgentActivity;
+			sourceTree = "<group>";
+		};
+		"TEMP_4A4C0430-B0D7-4612-A137-BFF28B8C87F8" /* x86_64 */ = {
 			isa = PBXGroup;
 			children = (
 			);
 			path = x86_64;
 			sourceTree = "<group>";
 		};
-		"TEMP_24456FC1-3D39-4CA5-BF2A-48D3A557F340" /* arm64 */ = {
+		"TEMP_A2A21C7D-6C17-46A8-97B3-8D7A4878DEA1" /* arm64 */ = {
 			isa = PBXGroup;
 			children = (
 			);
@@ -182,6 +237,24 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		12B41C4019EFF7F0DB8F3E71 /* AgentActivity */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E4AC931B102178BE0A1506AC /* Build configuration list for PBXNativeTarget "AgentActivity" */;
+			buildPhases = (
+				B4B7F9F48C7B76F8CCCC5097 /* Sources */,
+				7BCF6DF6FE029E7023CA421C /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = AgentActivity;
+			packageProductDependencies = (
+			);
+			productName = AgentActivity;
+			productReference = FE0E487AF09AE2383F7D2D9D /* AgentActivity.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		1DD010EF2A1D4B80511C8660 /* health-app_iOS */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = AF2A4FBE499E05FFD85EA9B5 /* Build configuration list for PBXNativeTarget "health-app_iOS" */;
@@ -190,10 +263,12 @@
 				57C1DFCB71852AB0DA4ADFC5 /* Sources */,
 				913474B7FF820417275D2C13 /* Resources */,
 				ADCFB9D95058AC372F95CE7B /* Frameworks */,
+				06544100BBCA9D9DEFA3118D /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				8981C29CB8B237DE98DE935E /* PBXTargetDependency */,
 			);
 			name = "health-app_iOS";
 			packageProductDependencies = (
@@ -230,6 +305,7 @@
 			projectRoot = "";
 			targets = (
 				1DD010EF2A1D4B80511C8660 /* health-app_iOS */,
+				12B41C4019EFF7F0DB8F3E71 /* AgentActivity */,
 			);
 		};
 /* End PBXProject section */
@@ -242,8 +318,8 @@
 				C1021D17A167149D7F6172EE /* Assets.xcassets in Resources */,
 				40FE8A740EAA7664AC2D310B /* InfoPlist.strings in Resources */,
 				83E8745C66FB053576A30F53 /* InfoPlist.strings in Resources */,
-				5A1C0E7D2B4F6A8C9E0D1F22 /* PrivacyInfo.xcprivacy in Resources */,
 				37841E29AA9883B40E4B622E /* LaunchScreen.storyboard in Resources */,
+				FD52961A21F891587318A36A /* PrivacyInfo.xcprivacy in Resources */,
 				DFFC3435EA31B9E4B492C313 /* assets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -283,9 +359,63 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B4B7F9F48C7B76F8CCCC5097 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				54866D88AEAD684FCF15288C /* AgentActivity.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		8981C29CB8B237DE98DE935E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 12B41C4019EFF7F0DB8F3E71 /* AgentActivity */;
+			targetProxy = 01CFEA723157940FD00418D3 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
+		4DAAE5BDE110EB3D4EAD5D6E /* debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				INFOPLIST_FILE = AgentActivity/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.zuchiangmai.health.AgentActivity;
+				PRODUCT_NAME = AgentActivity;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = debug;
+		};
+		5D1BC405A05E5F3566409D17 /* release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				INFOPLIST_FILE = AgentActivity/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.zuchiangmai.health.AgentActivity;
+				PRODUCT_NAME = AgentActivity;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = release;
+		};
 		60DB9BC0F950812B0533C1B1 /* debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -373,7 +503,7 @@
 				"LIBRARY_SEARCH_PATHS[arch=arm64]" = "$(inherited) $(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
 				"LIBRARY_SEARCH_PATHS[arch=x86_64]" = "$(inherited) $(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
 				PRODUCT_BUNDLE_IDENTIFIER = com.zuchiangmai.health;
-				PRODUCT_NAME = PhysiMind;
+				PRODUCT_NAME = "PhysiMind";
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				VALID_ARCHS = arm64;
@@ -404,7 +534,7 @@
 				"LIBRARY_SEARCH_PATHS[arch=arm64]" = "$(inherited) $(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
 				"LIBRARY_SEARCH_PATHS[arch=x86_64]" = "$(inherited) $(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
 				PRODUCT_BUNDLE_IDENTIFIER = com.zuchiangmai.health;
-				PRODUCT_NAME = PhysiMind;
+				PRODUCT_NAME = "PhysiMind";
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				VALID_ARCHS = arm64;
@@ -475,6 +605,15 @@
 			buildConfigurations = (
 				9DE5C735C131B6ECD8963DF6 /* debug */,
 				A8C00772E7466D7538F2BF27 /* release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = debug;
+		};
+		E4AC931B102178BE0A1506AC /* Build configuration list for PBXNativeTarget "AgentActivity" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4DAAE5BDE110EB3D4EAD5D6E /* debug */,
+				5D1BC405A05E5F3566409D17 /* release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = debug;

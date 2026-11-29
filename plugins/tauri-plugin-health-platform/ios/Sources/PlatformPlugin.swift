@@ -1,3 +1,4 @@
+import ActivityKit
 import Foundation
 import Security
 import SwiftRs
@@ -170,6 +171,63 @@ extension PlatformPlugin {
         options: [.expirationDate: Date().addingTimeInterval(600)])
       invoke.resolve()
     }
+  }
+}
+
+/// The Live Activity's type: identical to the one in the widget extension (gen/apple/AgentActivity), which ActivityKit
+/// matches by name and fields. (The app needs iOS 17; the marks keep any build of this file honest.)
+@available(iOS 16.2, *)
+struct AgentAccessAttributes: ActivityAttributes {
+  public struct ContentState: Codable, Hashable {
+    var paused: Bool
+    var until: Date
+    var title: String
+    var text: String
+    var ended: String
+  }
+}
+
+class IndicatorArgs: Decodable {
+  let show: Bool
+  let paused: Bool
+  let until: Double
+  let title: String
+  let text: String
+  let ended: String
+}
+
+extension PlatformPlugin {
+  /// While Agent access is open: a Live Activity in the Dynamic Island and on the lock screen, counting down to its
+  /// end, open or paused; tapping it opens the Agent access page. Ended when `show` is false. The person may have
+  /// turned Live Activities off for the app: then nothing shows and access works the same.
+  @objc public func agentIndicator(_ invoke: Invoke) throws {
+    let a = try invoke.parseArgs(IndicatorArgs.self)
+    guard #available(iOS 16.2, *) else {
+      invoke.resolve()
+      return
+    }
+    let state = AgentAccessAttributes.ContentState(
+      paused: a.paused, until: Date(timeIntervalSince1970: a.until / 1000), title: a.title, text: a.text, ended: a.ended)
+    // past its end it shows as ended by itself, should the app be suspended then
+    let content = ActivityContent(state: state, staleDate: state.until)
+    Task {
+      let running = Activity<AgentAccessAttributes>.activities
+      if !a.show {
+        for activity in running {
+          await activity.end(nil, dismissalPolicy: .immediate)
+        }
+      } else if let activity = running.first {
+        await activity.update(content)
+      } else if ActivityAuthorizationInfo().areActivitiesEnabled {
+        _ = try? Activity.request(attributes: AgentAccessAttributes(), content: content)
+      }
+      invoke.resolve()
+    }
+  }
+
+  /// Live Activities ask no permission (the person can turn them off in Settings): nothing to ask on iOS.
+  @objc public func askIndicatorPermission(_ invoke: Invoke) throws {
+    invoke.resolve()
   }
 }
 

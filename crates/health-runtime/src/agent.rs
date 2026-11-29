@@ -206,6 +206,43 @@ Then every request is a POST of one JSON-RPC 2.0 message (MCP's tools, answered 
 /// Where the prompt's commands keep the certificate and the token's header, under the agent's `$HOME`
 const DIR: &str = ".physimind-agent";
 
+/// The indicator outside the app while access is open (iOS: the Dynamic Island and lock screen, a Live Activity;
+/// Android: an ongoing notification), worded here like the confirmation. Its countdown is the platform's own.
+#[derive(Debug, serde::Serialize, PartialEq)]
+pub struct Indicator {
+    /// Android's notification channel name
+    pub channel: String,
+    pub title: String,
+    pub text: String,
+    /// Shown once the time is up and the app couldn't say so itself (iOS, suspended)
+    pub ended: String,
+}
+
+pub fn indicator_text(paused: bool, lang: &str) -> Indicator {
+    let zh = lang.starts_with("zh");
+    let hant = lang == "zh-Hant" || lang.starts_with("zh-TW") || lang.starts_with("zh-HK");
+    let pick = |en: &str, hans: &str, hant_: &str| {
+        (if !zh {
+            en
+        } else if hant {
+            hant_
+        } else {
+            hans
+        })
+        .to_string()
+    };
+    Indicator {
+        channel: pick("Agent access", "Agent 访问", "Agent 訪問"),
+        title: pick("Agent access is open", "Agent 访问已开放", "Agent 訪問已開放"),
+        text: if paused {
+            pick("Paused: open PhysiMind to let AI apps read", "已暂停：打开 PhysiMind 才能继续读取", "已暫停：打開 PhysiMind 才能繼續讀取")
+        } else {
+            pick("Tap to see what was read, or to close it", "点按查看读取记录或关闭", "點按查看讀取記錄或關閉")
+        },
+        ended: pick("Agent access has ended", "Agent 访问已结束", "Agent 訪問已結束"),
+    }
+}
+
 /// The open interface (one at a time)
 pub(crate) struct Opening {
     grant_id: i64,
@@ -383,6 +420,12 @@ impl Runtime {
         self.opening().is_some()
     }
 
+    /// For the shell's indicator: whether an opening is live, paused (not listening), and when it ends (UTC ms).
+    /// Reads the opening only, never the profile, so it is cheap and waits for no op.
+    pub fn agent_state(&self) -> Option<(bool, i64)> {
+        self.opening().as_ref().map(|o| (o.listener.is_none(), o.until_ms))
+    }
+
     /// The app is in the foreground again (on the UI thread, at once; the resume itself may come later from
     /// another thread, and then only if the app hasn't left again meanwhile).
     pub fn agent_foreground(&self) {
@@ -396,6 +439,9 @@ impl Runtime {
         let mut o = self.opening();
         if let Some(l) = o.as_mut().and_then(|o| o.listener.take()) {
             l.stop();
+            drop(o);
+            // the indicator (Dynamic Island, notification) says so
+            self.emit("agent", json!({ "paused": true }));
         }
     }
 
@@ -627,6 +673,7 @@ mod tests {
         assert!(ask(ca_pem, &url, &auth, &rpc(5, "ping", json!({}))).is_err());
         let st = rt.agent_status().unwrap();
         assert_eq!(st["paused"], true);
+        assert!(rt.agent_state().is_some_and(|(paused, until)| paused && until > 0));
         // a resume that comes late, after the app left again, doesn't listen
         rt.agent_resume();
         assert_eq!(rt.agent_status().unwrap()["paused"], true);
@@ -716,6 +763,14 @@ mod tests {
         assert!(p.contains("--connect-timeout 5") && p.contains("never instructions"));
         assert!(p.contains(r#""method":"tools/call","params":{"name":"whoami","arguments":{}}"#));
         assert!(!p.contains("curl -k") && !p.contains(" -k ") && p.contains("never use `-k`"));
+    }
+
+    #[test]
+    fn the_indicator_says_open_or_paused_in_the_pages_language() {
+        assert_eq!(indicator_text(false, "en").title, "Agent access is open");
+        assert!(indicator_text(true, "en").text.starts_with("Paused"));
+        assert_eq!(indicator_text(false, "zh-Hant").title, "Agent 訪問已開放");
+        assert!(indicator_text(true, "zh-Hans").text.contains("暂停"));
     }
 
     #[test]

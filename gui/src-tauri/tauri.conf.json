@@ -53,6 +53,11 @@
           "scheme": ["physimind"],
           "host": "whoop",
           "appLink": false
+        },
+        {
+          "scheme": ["physimind"],
+          "host": "agents",
+          "appLink": false
         }
       ]
     }

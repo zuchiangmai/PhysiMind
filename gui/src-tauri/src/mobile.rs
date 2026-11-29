@@ -161,7 +161,9 @@ pub(crate) fn agent_open(app: AppHandle, spec: Value, lang: String) -> std::resu
     if !yes {
         return Err(json!({ "code": "cancelled", "message": "" }));
     }
-    // the screen stays on while it is open (relay, on the `agent` event)
+    *AGENT_LANG.lock().unwrap_or_else(|e| e.into_inner()) = lang;
+    let _ = platform.health_platform().ask_indicator_permission();
+    // the screen stays on and the indicator shows while it is open (relay, on the `agent` event)
     rt.agent_open(&spec).map_err(|e| error_json(&e))
 }
 
@@ -288,20 +290,32 @@ fn store_err(e: String) -> Error {
     Error::new(health_runtime::Kind::Locked, "keystore", e)
 }
 
+/// The page's language when access was opened: the indicator is worded in it
+static AGENT_LANG: Mutex<String> = Mutex::new(String::new());
+
+/// What shows while Agent access is open, wherever the person is: the screen kept on (the app answers only in the
+/// foreground) and the indicator (Dynamic Island, notification) open or paused with its countdown, or neither. Each
+/// call reads the state then, under one lock, so the last one wins whatever order the events came in. Off the
+/// calling thread: an event may come on the main one, where a native call waiting for it would hang.
+fn show_agent_state(app: AppHandle) {
+    static ONE: Mutex<()> = Mutex::new(());
+    std::thread::spawn(move || {
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        let state = RUNTIME.get().and_then(|rt| rt.agent_state());
+        let p = app.health_platform();
+        let _ = p.keep_awake(state.is_some());
+        let lang = AGENT_LANG.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let (paused, until) = state.unwrap_or((false, 0));
+        let texts = serde_json::to_value(health_runtime::agent::indicator_text(paused, &lang)).unwrap_or_default();
+        let _ = p.agent_indicator(state.is_some(), paused, until, &texts);
+    });
+}
+
 /// Runtime events in the desktop shell's event names, so the UI treats both hosts alike.
 fn relay(event: &str, data: Value) {
     let Some(app) = APP.lock().unwrap_or_else(|e| e.into_inner()).clone() else { return };
-    if event == "agent" && data.get("open").is_some() {
-        // The app answers agents only in the foreground: the screen stays on while an opening is live. Each call
-        // reads the state then, under one lock, so the last one wins whatever order the events came in. Off this
-        // thread: an event may come on the main one, where a native call waiting for it would hang.
-        static AWAKE: Mutex<()> = Mutex::new(());
-        let app = current(&app);
-        std::thread::spawn(move || {
-            let _one = AWAKE.lock().unwrap_or_else(|e| e.into_inner());
-            let on = RUNTIME.get().is_some_and(|rt| rt.agent_is_open());
-            let _ = app.health_platform().keep_awake(on);
-        });
+    if event == "agent" && (data.get("open").is_some() || data.get("paused").is_some() || data.as_object().is_some_and(|o| o.is_empty())) {
+        show_agent_state(current(&app));
     }
     if event != "status" {
         let _ = app.emit(&format!("health:{event}"), data);
@@ -334,6 +348,7 @@ pub(crate) fn run(builder: tauri::Builder<Wry>) {
                 return Ok(()); // a rebuilt activity: the runtime is already up
             }
             crate::clear_cache(&handle); // what the last run staged or exported
+            show_agent_state(handle.clone()); // nothing open yet: an indicator a crash left behind goes
             let data_dir = app.path().app_data_dir()?;
             std::thread::spawn(move || {
                 // the data stays on this device: no iCloud backup or migration (its key can't follow it)

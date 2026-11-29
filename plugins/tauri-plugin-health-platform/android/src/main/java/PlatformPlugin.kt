@@ -12,7 +12,10 @@ import androidx.health.connect.client.PermissionController
 import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
+import app.tauri.annotation.Permission
+import app.tauri.annotation.PermissionCallback
 import app.tauri.annotation.TauriPlugin
+import app.tauri.PermissionState
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
@@ -49,6 +52,16 @@ class ConfirmArgs {
 }
 
 @InvokeArg
+class IndicatorArgs {
+    var show: Boolean = false
+    var paused: Boolean = false
+    var until: Long = 0
+    var channel: String = ""
+    var title: String = ""
+    var text: String = ""
+}
+
+@InvokeArg
 class SecretArgs {
     lateinit var text: String
 }
@@ -69,7 +82,12 @@ class StoreArgs {
  * the sealed bytes in private SharedPreferences; a restored backup can't be unsealed on another device.
  * Keep the prefs name and ALIAS unchanged: existing keys are stored under them.
  */
-@TauriPlugin
+// notifications: the ongoing one while Agent access is open (Android 13+ asks)
+@TauriPlugin(
+    permissions = [
+        Permission(strings = [android.Manifest.permission.POST_NOTIFICATIONS], alias = "notifications")
+    ]
+)
 class PlatformPlugin(private val activity: Activity) : Plugin(activity) {
     private val prefs get() = activity.getSharedPreferences("health-keys", Context.MODE_PRIVATE)
     private val health by lazy { HealthConnect(activity.applicationContext) }
@@ -225,6 +243,75 @@ class PlatformPlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
+    /**
+     * While Agent access is open: an ongoing notification counting down to its end, like a hotspot's; tapping it
+     * opens the Agent access page (physimind://agents), where it closes. Gone when `show` is false.
+     */
+    @Command
+    fun agentIndicator(invoke: Invoke) {
+        val a = invoke.parseArgs(IndicatorArgs::class.java)
+        val nm = activity.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        if (!a.show) {
+            nm.cancel(AGENT_NOTE)
+            invoke.resolve()
+            return
+        }
+        // in the status bar like a hotspot's mark, yet silent: default importance (a low one is hidden from the
+        // status bar), no sound, no vibration, no pop-up (that would need a high one). A channel's importance can't
+        // change once made, hence a new id; the first one goes.
+        nm.deleteNotificationChannel("agent-access")
+        nm.createNotificationChannel(
+            android.app.NotificationChannel(AGENT_CHANNEL, a.channel, android.app.NotificationManager.IMPORTANCE_DEFAULT).apply {
+                setSound(null, null)
+                enableVibration(false)
+                setShowBadge(false)
+            }
+        )
+        val open = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("physimind://agents")).setPackage(activity.packageName)
+        val tap = android.app.PendingIntent.getActivity(
+            activity, 0, open,
+            android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val note = android.app.Notification.Builder(activity, AGENT_CHANNEL)
+            .setSmallIcon(R.drawable.health_agent_stat)
+            .setContentTitle(a.title)
+            .setContentText(a.text)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setCategory(android.app.Notification.CATEGORY_STATUS)
+            .setContentIntent(tap)
+            // the time left, counted down by the system
+            .setWhen(a.until)
+            .setShowWhen(true)
+            .setUsesChronometer(true)
+            .setChronometerCountDown(true)
+            .build()
+        try {
+            nm.notify(AGENT_NOTE, note)
+        } catch (e: SecurityException) {
+            // notifications not allowed: access stays open without its notification
+        }
+        invoke.resolve()
+    }
+
+    /**
+     * Android 13+: asks to post notifications (the indicator) and answers once the person has, so access opens after
+     * it and its notification can be posted. Allowed or not, access opens.
+     */
+    @Command
+    fun askIndicatorPermission(invoke: Invoke) {
+        if (android.os.Build.VERSION.SDK_INT >= 33 && getPermissionState("notifications") != PermissionState.GRANTED) {
+            requestPermissionForAlias("notifications", invoke, "indicatorPermissionAnswered")
+        } else {
+            invoke.resolve()
+        }
+    }
+
+    @PermissionCallback
+    fun indicatorPermissionAnswered(invoke: Invoke) {
+        invoke.resolve()
+    }
+
     /** A secret on the clipboard, marked sensitive: the clipboard preview and keyboards don't show it. */
     @Command
     fun copySecret(invoke: Invoke) {
@@ -302,6 +389,9 @@ class PlatformPlugin(private val activity: Activity) : Plugin(activity) {
 
     companion object {
         private const val ALIAS = "health-root-wrap"
+        /** The Agent access notification and its channel */
+        private const val AGENT_NOTE = 4701
+        private const val AGENT_CHANNEL = "agent-access-open"
         private const val TRANSFORM = "AES/GCM/NoPadding"
     }
 }

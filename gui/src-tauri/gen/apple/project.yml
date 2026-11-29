@@ -45,6 +45,10 @@ targets:
       path: health-app_iOS/Info.plist
       properties:
         CFBundleDisplayName: PhysiMind
+        CFBundleName: PhysiMind
+        # the permission texts in English, Simplified and Traditional Chinese (*.lproj/InfoPlist.strings)
+        CFBundleDevelopmentRegion: en
+        CFBundleLocalizations: [en, zh-Hans, zh-Hant]
         LSRequiresIPhoneOS: true
         # export compliance: the encryption only protects the person's own data and authenticates (owner,
         # 2026-11-29: exempt), so uploads don't ask
@@ -73,6 +77,8 @@ targets:
         CFBundleShortVersionString: 0.1.0
         # the build number (docs/releases.md): one counter for both platforms, +1 for every upload
         CFBundleVersion: "1"
+        # the Dynamic Island while Agent access is open (AgentActivity)
+        NSSupportsLiveActivities: true
     entitlements:
       path: health-app_iOS/health-app_iOS.entitlements
       properties:
@@ -98,6 +104,8 @@ targets:
         EXCLUDED_ARCHS[sdk=iphoneos*]: x86_64
       groups: [app]
     dependencies:
+      # the Live Activity while Agent access is open, embedded in the app
+      - target: AgentActivity
       - framework: libapp.a
         embed: false
       - sdk: CoreGraphics.framework
@@ -118,3 +126,29 @@ targets:
         outputFiles:
           - $(SRCROOT)/Externals/x86_64/${CONFIGURATION}/libapp.a
           - $(SRCROOT)/Externals/arm64/${CONFIGURATION}/libapp.a
+  # The Live Activity while Agent access is open (Dynamic Island, lock screen): a widget extension in the app. Its
+  # version and build number must equal the app's (docs/releases.md).
+  AgentActivity:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: AgentActivity
+    info:
+      path: AgentActivity/Info.plist
+      properties:
+        CFBundleDisplayName: PhysiMind
+        CFBundleShortVersionString: 0.1.0
+        CFBundleVersion: "1"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.zuchiangmai.health.AgentActivity
+        PRODUCT_NAME: AgentActivity
+        SWIFT_VERSION: "5.0"
+        SKIP_INSTALL: true
+        TARGETED_DEVICE_FAMILY: "1,2"
+    dependencies:
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework

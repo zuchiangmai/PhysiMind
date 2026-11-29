@@ -82,6 +82,26 @@ impl<R: Runtime> NativePlatform<R> {
             .map_err(|e| e.to_string())
     }
 
+    /// The indicator outside the app while Agent access is open (iOS: a Live Activity in the Dynamic Island and on the
+    /// lock screen; Android: an ongoing notification), counting down to `until_ms`; tapping it opens
+    /// `physimind://agents`. `show` false ends it. `texts`: health-runtime agent::Indicator, already worded.
+    pub fn agent_indicator(&self, show: bool, paused: bool, until_ms: i64, texts: &serde_json::Value) -> Result<(), String> {
+        let mut args = texts.clone();
+        args["show"] = show.into();
+        args["paused"] = paused.into();
+        args["until"] = until_ms.into();
+        self.0.run_mobile_plugin::<serde::de::IgnoredAny>("agentIndicator", args).map(|_| ()).map_err(|e| e.to_string())
+    }
+
+    /// Asks for the permission the indicator needs where there is one (Android 13+: notifications); the answer isn't
+    /// waited for, and access opens either way.
+    pub fn ask_indicator_permission(&self) -> Result<(), String> {
+        self.0
+            .run_mobile_plugin::<serde::de::IgnoredAny>("askIndicatorPermission", serde_json::json!({}))
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }
+
     /// Keeps the screen on (iOS: the idle timer off; Android: FLAG_KEEP_SCREEN_ON) while agents may read.
     pub fn keep_awake(&self, on: bool) -> Result<(), String> {
         self.0

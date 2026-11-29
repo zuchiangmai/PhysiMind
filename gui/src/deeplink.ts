@@ -52,6 +52,12 @@ function take(url: string, replay: boolean) {
   } catch {
     // no storage: at worst a reload reopens the page
   }
+  // the indicator outside the app (Dynamic Island, notification) while Agent access is open: back to its page
+  if (/^physimind:\/\/agents\/?$/.test(url.trim())) {
+    pending = { path: "agents" };
+    for (const f of subs) f();
+    return;
+  }
   const back = whoopReturn(url);
   if (back !== null) {
     pending = { whoop: back };
