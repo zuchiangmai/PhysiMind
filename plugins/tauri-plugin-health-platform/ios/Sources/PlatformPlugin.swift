@@ -120,8 +120,14 @@ extension PlatformPlugin {
   @objc public func confirm(_ invoke: Invoke) throws {
     let args = try invoke.parseArgs(ConfirmArgs.self)
     DispatchQueue.main.async {
-      guard let vc = self.manager.viewController else {
+      guard var vc = self.manager.viewController else {
         invoke.reject("no window to ask from")
+        return
+      }
+      // from whatever is on top (a sheet, the scanner): iOS ignores a second presentation from the same one
+      while let top = vc.presentedViewController { vc = top }
+      if vc.isBeingDismissed || vc is UIAlertController {
+        invoke.reject("another question is open")
         return
       }
       let alert = UIAlertController(title: args.title, message: args.message, preferredStyle: .alert)

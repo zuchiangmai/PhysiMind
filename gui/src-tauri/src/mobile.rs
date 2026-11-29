@@ -161,10 +161,8 @@ pub(crate) fn agent_open(app: AppHandle, spec: Value, lang: String) -> std::resu
     if !yes {
         return Err(json!({ "code": "cancelled", "message": "" }));
     }
-    let opened = rt.agent_open(&spec).map_err(|e| error_json(&e))?;
-    // the app answers only in the foreground: the screen stays on while it is open
-    let _ = platform.health_platform().keep_awake(true);
-    Ok(opened)
+    // the screen stays on while it is open (relay, on the `agent` event)
+    rt.agent_open(&spec).map_err(|e| error_json(&e))
 }
 
 #[tauri::command(async)]
@@ -289,11 +287,16 @@ fn store_err(e: String) -> Error {
 /// Runtime events in the desktop shell's event names, so the UI treats both hosts alike.
 fn relay(event: &str, data: Value) {
     let Some(app) = APP.lock().unwrap_or_else(|e| e.into_inner()).clone() else { return };
-    if event == "agent" && data["open"] == false {
-        // an event may come on any thread, the main one too, where a native call waiting for it would hang
+    if event == "agent" && data.get("open").is_some() {
+        // The app answers agents only in the foreground: the screen stays on while an opening is live. Each call
+        // reads the state then, under one lock, so the last one wins whatever order the events came in. Off this
+        // thread: an event may come on the main one, where a native call waiting for it would hang.
+        static AWAKE: Mutex<()> = Mutex::new(());
         let app = current(&app);
         std::thread::spawn(move || {
-            let _ = app.health_platform().keep_awake(false);
+            let _one = AWAKE.lock().unwrap_or_else(|e| e.into_inner());
+            let on = RUNTIME.get().is_some_and(|rt| rt.agent_is_open());
+            let _ = app.health_platform().keep_awake(on);
         });
     }
     if event != "status" {
@@ -357,6 +360,7 @@ pub(crate) fn run(builder: tauri::Builder<Wry>) {
                 // iOS: didBecomeActive / willEnterForeground, Android: onResume / focus. Returning may close the
                 // profile, which waits for a running op: keep that off the UI thread.
                 WindowEvent::Resumed | WindowEvent::Focused(true) => {
+                    rt.agent_foreground(); // here, in order with Suspended; the resume below may come later
                     std::thread::spawn(move || {
                         rt.lifecycle(Lifecycle::Foreground);
                         rt.agent_resume();

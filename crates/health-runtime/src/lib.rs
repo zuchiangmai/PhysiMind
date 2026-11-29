@@ -150,6 +150,8 @@ pub struct Runtime {
     /// A phone's agent interface while it is open (agent.rs)
     opening: Mutex<Option<agent::Opening>>,
     agent_serial: std::sync::atomic::AtomicU64,
+    /// The app is in the background: an opening doesn't listen (agent.rs)
+    agent_away: std::sync::atomic::AtomicBool,
 }
 
 /// Polls the app makes on its own: they must not count as the person using it.
@@ -177,6 +179,7 @@ impl Runtime {
             locks: std::sync::atomic::AtomicU64::new(0),
             opening: Mutex::new(None),
             agent_serial: std::sync::atomic::AtomicU64::new(0),
+            agent_away: std::sync::atomic::AtomicBool::new(false),
         });
         let dir = rt.dir();
         if !dir.as_ref().is_some_and(|d| d.join("id").exists()) {

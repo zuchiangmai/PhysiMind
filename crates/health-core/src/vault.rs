@@ -66,6 +66,9 @@ pub struct State {
 pub struct AgentCa {
     pub cert_pem: String,
     pub key_pem: String,
+    /// Which rules it was made under (health-runtime agent.rs `CA_VERSION`); an older one is replaced
+    #[serde(default)]
+    pub version: u32,
 }
 
 /// What lab self-service keeps between visits. Each handle records the account and the profile it was made from:

@@ -34,7 +34,8 @@ fn ca_params() -> CertificateParams {
     p.is_ca = IsCa::Ca(BasicConstraints::Constrained(0));
     p.key_usages = vec![KeyUsagePurpose::KeyCertSign, KeyUsagePurpose::CrlSign];
     // only private and loopback IPv4 addresses, and no names at all: trusted on a computer, it can't vouch for any
-    // site on the internet
+    // site on the internet. Names must be excluded outright: an address-only permitted list leaves names unconstrained
+    // (RFC 5280), and an empty base excludes every name of its form.
     let v4 = |a: [u8; 4], m: [u8; 4]| GeneralSubtree::IpAddress(CidrSubnet::V4(a, m));
     p.name_constraints = Some(NameConstraints {
         permitted_subtrees: vec![
@@ -44,7 +45,7 @@ fn ca_params() -> CertificateParams {
             v4([169, 254, 0, 0], [255, 255, 0, 0]),
             v4([127, 0, 0, 0], [255, 0, 0, 0]),
         ],
-        excluded_subtrees: vec![],
+        excluded_subtrees: vec![GeneralSubtree::DnsName(String::new()), GeneralSubtree::Rfc822Name(String::new())],
     });
     p.not_before = rcgen::date_time_ymd(2026, 1, 1);
     p.not_after = rcgen::date_time_ymd(2046, 1, 1);
@@ -143,14 +144,15 @@ impl Listener {
     }
 }
 
-/// This device's private IPv4 addresses on its local networks (Wi-Fi, a hotspot, Ethernet): never loopback, a
-/// cellular interface or a VPN, even when they carry a private address.
+/// This device's private IPv4 addresses on its local networks: only interfaces known to be Wi-Fi, a hotspot or
+/// Ethernet (iOS and macOS en*/bridge*; Android wlan*/swlan*/ap*/eth*/rndis*; Linux wl*/en*/eth*), so never a
+/// cellular interface or a VPN, whatever it is called and even when it carries a private address.
 pub fn private_ipv4() -> Vec<Ipv4Addr> {
-    const NOT_LAN: &[&str] = &["pdp_ip", "rmnet", "ccmni", "utun", "tun", "ipsec", "ppp", "wg", "awdl", "llw", "lo"];
+    const LAN: &[&str] = &["en", "bridge", "wlan", "swlan", "wl", "ap", "eth", "rndis"];
     let mut ips: Vec<Ipv4Addr> = if_addrs::get_if_addrs()
         .unwrap_or_default()
         .into_iter()
-        .filter(|i| !NOT_LAN.iter().any(|p| i.name.starts_with(p)))
+        .filter(|i| LAN.iter().any(|p| i.name.starts_with(p)))
         .filter_map(|i| match i.ip() {
             IpAddr::V4(ip) if ip.is_private() => Some(ip),
             _ => None,
@@ -189,7 +191,7 @@ pub fn listen(ips: &[Ipv4Addr], port: u16, tls: Arc<rustls::ServerConfig>, d: Ar
                 match l.accept() {
                     Ok((s, peer)) => {
                         {
-                            let mut o = open.lock().unwrap();
+                            let mut o = open.lock().unwrap_or_else(|e| e.into_inner());
                             let total: usize = o.values().sum();
                             let mine = o.entry(peer.ip()).or_default();
                             if total >= MAX_CONNECTIONS || *mine >= PER_PEER {
@@ -199,11 +201,9 @@ pub fn listen(ips: &[Ipv4Addr], port: u16, tls: Arc<rustls::ServerConfig>, d: Ar
                         }
                         let (open, tls, d) = (open.clone(), tls.clone(), d.clone());
                         std::thread::spawn(move || {
+                            // the slot is given back even if serving panics
+                            let _slot = Slot(open, peer.ip());
                             let _ = serve(s, tls, d.as_ref());
-                            let mut o = open.lock().unwrap();
-                            if let Some(n) = o.get_mut(&peer.ip()) {
-                                *n -= 1;
-                            }
                         });
                     }
                     Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => std::thread::sleep(Duration::from_millis(100)),
@@ -215,9 +215,26 @@ pub fn listen(ips: &[Ipv4Addr], port: u16, tls: Arc<rustls::ServerConfig>, d: Ar
     Ok(Listener { stop, threads: Mutex::new(threads), addrs })
 }
 
+/// A connection's place in the counts, given back when it ends
+struct Slot(Arc<Mutex<HashMap<IpAddr, usize>>>, IpAddr);
+
+impl Drop for Slot {
+    fn drop(&mut self) {
+        let mut o = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(n) = o.get_mut(&self.1) {
+            *n = n.saturating_sub(1);
+            if *n == 0 {
+                o.remove(&self.1);
+            }
+        }
+    }
+}
+
 /// One connection, one request, then closed.
 fn serve(s: TcpStream, tls: Arc<rustls::ServerConfig>, d: &dyn Dispatch) -> Result<(), String> {
     s.set_nonblocking(false).map_err(|e| e.to_string())?;
+    // a peer that stops reading can't hold the handshake's writes either
+    s.set_write_timeout(Some(BODY_WITHIN)).map_err(|e| e.to_string())?;
     let local = s.local_addr().map_err(|e| e.to_string())?;
     let started = Instant::now();
     let conn = rustls::ServerConnection::new(tls).map_err(|e| e.to_string())?;
@@ -452,6 +469,13 @@ mod tests {
         assert!(check(Ipv4Addr::new(10, 0, 0, 5)));
         // a public address, signed by the same CA: refused by its name constraints
         assert!(!check(Ipv4Addr::new(8, 8, 8, 8)));
+        // and any site's name: a leaf for bank.example from this CA is refused too
+        let ca_key = KeyPair::from_pem(&ca.key_pem).unwrap();
+        let issuer = Issuer::new(ca_params(), ca_key);
+        let key = KeyPair::generate_for(&PKCS_ECDSA_P256_SHA256).unwrap();
+        let named = CertificateParams::new(vec!["bank.example".to_string()]).unwrap().signed_by(&key, &issuer).unwrap();
+        let name = rustls::pki_types::ServerName::try_from("bank.example").unwrap();
+        assert!(verifier.verify_server_cert(named.der(), &[], &name, &[], rustls::pki_types::UnixTime::now()).is_err());
         assert_eq!(fingerprint(&ca).unwrap().len(), 64);
     }
 }

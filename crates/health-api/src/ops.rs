@@ -706,6 +706,10 @@ pub struct GrantCreated {
 }
 
 fn grant_create(ctx: &mut Ctx, r: GrantSpec) -> Result<GrantCreated> {
+    // only a phone's opening makes those (health-runtime agent.rs), and they are revoked at the next start
+    if r.opening {
+        return Err(Error::invalid("bad_grant", "opening"));
+    }
     let (grant, token) = ctx.profile.access.create(&r, ctx.now_ms)?;
     Ok(GrantCreated { grant, token })
 }

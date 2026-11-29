@@ -21,6 +21,8 @@ use std::time::Duration;
 pub const PORT: u16 = 47651;
 /// The longest an opening lasts
 pub const MAX_MINUTES: i64 = 60;
+/// The CA's rules: 2 excludes every DNS name (1, unreleased, only constrained addresses)
+const CA_VERSION: u32 = 2;
 
 /// What the person chose on the page. Reading only, whatever the page sends: there is no write level here.
 #[derive(Debug, Deserialize)]
@@ -192,17 +194,18 @@ fn net_err(e: String) -> Error {
     Error::other("agent_interface", e)
 }
 
-/// This device's CA, made the first time
+/// This device's CA, made the first time (and again when made under older rules: the computer then needs the new
+/// certificate). Called under the profile lock.
 fn ca(profile: &Profile) -> Result<net::Ca> {
-    if let Some(c) = profile.vault.load()?.agent_ca {
+    if let Some(c) = profile.vault.load()?.agent_ca.filter(|c| c.version == CA_VERSION) {
         return Ok(net::Ca { cert_pem: c.cert_pem, key_pem: c.key_pem });
     }
     let c = net::new_ca().map_err(net_err)?;
     profile.vault.update(|s| {
-        // made by another call meanwhile: keep that one
-        let kept = s.agent_ca.get_or_insert_with(|| AgentCa { cert_pem: c.cert_pem.clone(), key_pem: c.key_pem.clone() });
-        Ok(net::Ca { cert_pem: kept.cert_pem.clone(), key_pem: kept.key_pem.clone() })
-    })
+        s.agent_ca = Some(AgentCa { cert_pem: c.cert_pem.clone(), key_pem: c.key_pem.clone(), version: CA_VERSION });
+        Ok(())
+    })?;
+    Ok(c)
 }
 
 /// Openings a crash left behind (still live, made by an opening): revoked when the profile opens.
@@ -226,14 +229,17 @@ impl Runtime {
     }
 
     fn open_on(self: &Arc<Self>, spec: &OpenSpec, ips: Vec<Ipv4Addr>) -> Result<Value> {
-        self.agent_close();
         if ips.is_empty() {
             return Err(Error::new(Kind::Usage, "no_wifi", "connect this phone to Wi-Fi first"));
         }
         let now = (self.platform.now_ms)();
         let p = self.lock_profile();
         let profile = p.as_ref().ok_or_else(|| self.closed_error())?;
+        // one at a time: the last one ends here, under the same lock as the new one starts
+        self.end_opening(Some(profile));
         let ca = ca(profile)?;
+        // everything that can fail without a listener comes before the grant
+        let fingerprint = net::fingerprint(&ca).map_err(net_err)?;
         let (grant, token) = profile.access.create(&spec.grant(now), now)?;
         let opened = (|| {
             let tls = tls_for(&ca, &ips, spec.minutes)?;
@@ -248,7 +254,6 @@ impl Runtime {
                 return Err(e);
             }
         };
-        let fingerprint = net::fingerprint(&ca).map_err(net_err)?;
         let ca_pem = ca.cert_pem.clone();
         let serial = self.agent_serial.fetch_add(1, Ordering::SeqCst) + 1;
         let until_ms = grant.spec.expires_ms;
@@ -284,8 +289,21 @@ impl Runtime {
         self.emit("agent", json!({ "open": false }));
     }
 
+    /// Whether an opening is live (the shell keeps the screen on while it is).
+    pub fn agent_is_open(&self) -> bool {
+        self.opening().is_some()
+    }
+
+    /// The app is in the foreground again (on the UI thread, at once; the resume itself may come later from
+    /// another thread, and then only if the app hasn't left again meanwhile).
+    pub fn agent_foreground(&self) {
+        self.agent_away.store(false, Ordering::SeqCst);
+    }
+
     /// The app went to the background: stop listening, keep the opening (its time keeps running).
     pub fn agent_pause(&self) {
+        // marked before the lock: a resume already past this point listens, then is stopped here
+        self.agent_away.store(true, Ordering::SeqCst);
         let mut o = self.opening();
         if let Some(l) = o.as_mut().and_then(|o| o.listener.take()) {
             l.stop();
@@ -297,7 +315,7 @@ impl Runtime {
         self.expire_opening();
         let mut guard = self.opening();
         let Some(o) = guard.as_mut() else { return };
-        if o.listener.is_some() {
+        if o.listener.is_some() || self.agent_away.load(Ordering::SeqCst) {
             return;
         }
         let ips = net::private_ipv4();
@@ -329,6 +347,8 @@ impl Runtime {
         let p = self.lock_profile();
         let profile = p.as_ref().ok_or_else(|| self.closed_error())?;
         let ca = profile.vault.load()?.agent_ca;
+        // one made under older rules is replaced at the next opening: no fingerprint for it
+        let ca = ca.filter(|c| c.version == CA_VERSION);
         let fingerprint = match &ca {
             Some(c) => Some(net::fingerprint(&net::Ca { cert_pem: c.cert_pem.clone(), key_pem: String::new() }).map_err(net_err)?),
             None => None,
@@ -497,6 +517,19 @@ mod tests {
         assert!(ask(ca_pem, &url, &auth, &rpc(5, "ping", json!({}))).is_err());
         let st = rt.agent_status().unwrap();
         assert_eq!(st["paused"], true);
+        // a resume that comes late, after the app left again, doesn't listen
+        rt.agent_resume();
+        assert_eq!(rt.agent_status().unwrap()["paused"], true);
+        // a page can't make a grant that passes for an opening
+        let forged = json!({ "name": "x", "groups": ["body"], "detail": false, "window": "all", "reports": false, "write": "none", "expires_ms": i64::MAX, "opening": true });
+        assert!(rt.owner("grant.create", &forged, crate::Opts::default()).is_err());
+        // a second opening ends the first (its grant revoked) before it starts
+        rt.agent_foreground();
+        let first = rt.agent_status().unwrap()["grant_id"].as_i64().unwrap();
+        rt.open_on(&spec(json!({ "groups": ["sleep"], "minutes": 15 })), vec![Ipv4Addr::LOCALHOST]).unwrap();
+        let grants = rt.owner("grant.list", &json!({}), crate::Opts::default()).unwrap().value;
+        assert!(grants.as_array().unwrap().iter().find(|g| g["id"] == first).unwrap()["revoked_ms"].is_i64());
+        assert!(rt.agent_is_open());
 
         // the data locks: the opening ends and its grant is revoked
         rt.lock();
