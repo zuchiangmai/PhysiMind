@@ -1,35 +1,78 @@
 import { useEffect, useState } from "react";
-import { clearData, isMobile, OpError } from "../api";
+import { clearData, isAndroid, isMobile, OpError } from "../api";
 import { t } from "../i18n";
 import { go as nav } from "../router";
 import { Btn, Group, Heading, Icon, Problem, Row, Screen, Sheet, WebLink } from "../ui";
 import LINKS from "../links.json";
 
-/** Every sentence matches what the desktop does (checked 2026-11-24): data in the encrypted profile (SQLCipher, key in
- *  the keychain or from the passphrase); OCR on this computer, models downloaded once from Hugging Face and GitHub
- *  (health-ocr components); lab results sealed to the account's key, the lab's device history kept by the backend
- *  (as on the web); WHOOP relayed, not kept; LAN sync direct and encrypted, the relay sees sealed signalling only;
- *  agents only through grants, every call audited. Change the page when any of that changes. */
+/** Every sentence matches what the app does (checked 2026-11-29); change the page when any of it changes:
+ *  - the profile is one SQLCipher file, its key in the keychain / Keystore (or from the passphrase on a computer);
+ *    phones keep the data directory out of iCloud / Android backup and device transfer (docs/shells.md, D15);
+ *  - OCR runs here, its models downloaded once from Hugging Face and GitHub (health-ocr components);
+ *  - results are sealed to the account's key; the seca PDF is plain on the backend under a random name; the backend
+ *    keeps which devices were used when (as on the web); the identity code registers the account's inbox key;
+ *  - VALD ForceDecks: birth month (as its 1st), sex and a random id reach VALD's cloud, no name (as the web says);
+ *  - WHOOP goes through the backend's relay, not kept;
+ *  - linking hands the account over with a scanned code; LAN sync is direct and encrypted, the relay sees sealed
+ *    signalling only;
+ *  - Apple Health / Health Connect: read only once connected, by one device, kept like other data; the lab's body
+ *    composition written back; hidden from agents unless a grant allows it (decisions 117–124);
+ *  - agents (a computer's MCP) only through grants, every call audited;
+ *  - the update check (Android) asks GitHub only when tapped; nothing else is sent. */
 function Privacy() {
+  const here = isMobile ? t("this device") : t("this computer");
   const sections: [string, string[]][] = [
     [
       t("Where your data is"),
       [
-        (isMobile ? t("Your health data is kept in one encrypted file on this device. Its key is in the device's secure storage (Keychain or Keystore).") : t("Your health data is kept in one encrypted file on this computer. Its key is in your system keychain, or comes from your passphrase if you set one.")),
-        (isMobile ? t("Nothing is uploaded to a cloud. If this device is lost or the data deleted, it can't be recovered: save a backup now and then in Backup.") : t("Nothing is uploaded to a cloud. If this computer is lost or the data deleted, it can't be recovered: save a backup now and then in Backup.")),
+        isMobile
+          ? t("Your health data is kept in one encrypted file on this device. Its key is in the device's secure storage (Keychain or Keystore) and never leaves it.")
+          : t("Your health data is kept in one encrypted file on this computer. Its key is in your system keychain, or comes from your passphrase if you set one."),
+        isMobile
+          ? t("Nothing is uploaded to a cloud, and the data stays out of the phone's own backups (iCloud, Google) and transfers to a new phone: its key couldn't follow it. To keep a copy, save a backup in Backup, encrypted with a password you choose.")
+          : t("Nothing is uploaded to a cloud. If this computer is lost or the data deleted, it can't be recovered: save a backup now and then in Backup, encrypted with a password you choose."),
+        t("Lab reports are read entirely on {{here}}; photos and PDFs aren't uploaded. The first use downloads the recognition models from Hugging Face and GitHub.", { here }),
+        // a computer has no scanner
+        ...(isMobile ? [t("Scanning a code uses the camera on {{here}} only, to read the code; no picture is kept.", { here })] : []),
+      ],
+    ],
+    ...(isMobile
+      ? ([
+          [
+            isAndroid ? "Health Connect" : t("Apple Health"),
+            [
+              t("PhysiMind reads {{store}} only after you connect it, and keeps what it reads with your other data, encrypted on this device. One of your devices reads it; the others get the data by syncing.", { store: isAndroid ? "Health Connect" : t("Apple Health") }),
+              t("It adds the body composition measured in the lab to {{store}}. Disconnecting stops reading and writing; what was read and written stays. To take back the access itself, use the system's Settings.", { store: isAndroid ? "Health Connect" : t("Apple Health") }),
+            ],
+          ],
+        ] as [string, string[]][])
+      : []),
+    [
+      t("Your other devices"),
+      [
+        t("Connecting another device of yours hands your health account over with a code one device shows and the other scans."),
+        t("Local network sync sends data directly between your own devices on the same network, encrypted. The health service only passes on sealed connection details: it can't read them or tell whose they are."),
       ],
     ],
     [
-      t("How it's protected"),
+      t("What passes through the health service"),
       [
-        (isMobile ? t("Lab reports are read entirely on this device; photos and PDFs aren't uploaded. The first use downloads the recognition models from Hugging Face and GitHub.") : t("Lab reports are read entirely on this computer; photos and PDFs aren't uploaded. The first use downloads the recognition models from Hugging Face and GitHub.")),
+        t("Showing your identity code registers your account's public key with the health service, so labs and service desks can send results to you. It never sees your health data."),
         t("Lab results arrive encrypted (some PDF files aren't, but random file names keep others from finding them), and only your devices can open them. The lab records the devices and dates you used, for its staff to see."),
+        t("When you test on VALD ForceDecks, VALD's cloud receives your birth month (recorded as its 1st), your sex and a random number, not your name."),
         t("When WHOOP is connected, its data passes through the health service on its way here and isn't kept."),
-        t("Local network sync sends data directly between your own devices on the same network, encrypted. The health service only passes on sealed connection details: it can't read them or tell whose they are."),
-        t("AI assistants (MCP) read your health data only within the access you grant in Agent access, and every read is recorded there."),
       ],
     ],
-    [t("Coming later"), [t("Android and iOS versions will follow.")]],
+    [
+      t("Who else can read it"),
+      [
+        ...(isMobile ? [] : [t("AI assistants (MCP) read your health data only within the access you grant in Agent access, and every read is recorded there.")]),
+        t("Data from Apple Health or Health Connect, and results worked out from it, are kept from AI assistants unless you allow it for them."),
+        isAndroid
+          ? t("Nothing else is sent anywhere. Check for updates asks GitHub for the latest version only when you tap it, and sends nothing about you.")
+          : t("Nothing else is sent anywhere."),
+      ],
+    ],
   ];
   return (
     <>
