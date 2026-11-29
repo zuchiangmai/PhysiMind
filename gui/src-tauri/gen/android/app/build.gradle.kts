@@ -14,8 +14,24 @@ val tauriProperties = Properties().apply {
     }
 }
 
+// Release signing (docs/releases.md): the .jks and its passwords come from the environment, never from the repo, a
+// file or a command line. Without HEALTH_ANDROID_KEYSTORE a release build is left unsigned.
+val releaseKeystore: String? = System.getenv("HEALTH_ANDROID_KEYSTORE")
+
 android {
     compileSdk = 37
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                fun need(name: String) = System.getenv(name) ?: error("$name is not set (docs/releases.md)")
+                storeFile = file(releaseKeystore)
+                storePassword = need("HEALTH_ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = need("HEALTH_ANDROID_KEY_ALIAS")
+                // a .jks made by keytool has one password for the store and the key unless set apart
+                keyPassword = System.getenv("HEALTH_ANDROID_KEY_PASSWORD") ?: storePassword
+            }
+        }
+    }
     namespace = "com.zuchiangmai.health"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
@@ -39,6 +55,9 @@ android {
             }
         }
         getByName("release") {
+            if (releaseKeystore != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             optimization {
                enable = true
             }

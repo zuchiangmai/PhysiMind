@@ -48,8 +48,10 @@ The download is opened only if its URL starts with `https://github.com/zuchiangm
 
 1. Set `version` in `gui/src-tauri/tauri.conf.json` (and `CFBundleShortVersionString` in `gen/apple/project.yml`),
    and raise the build number by 1 in the four places above.
-2. Build the signed universal APK: `(cd gui && npx tauri android build --apk)`, with the release signing configured
-   in `gen/android` from the keystore kept outside the repo.
+2. Build the signed universal APK: `(cd gui && npx tauri android build --apk)`, with `HEALTH_ANDROID_KEYSTORE`,
+   `HEALTH_ANDROID_KEY_ALIAS` and `HEALTH_ANDROID_KEYSTORE_PASSWORD` (and `HEALTH_ANDROID_KEY_PASSWORD` if the key has
+   its own) set in the environment: `gen/android/app/build.gradle.kts` signs the release with them. The commands are
+   in the README; the keystore stays outside the repo.
 3. Rename it to `PhysiMind-<version>-android.apk`.
 4. Create the release on GitHub: tag `v<version>`, the APK attached, notes in the body, published (not draft, not
    pre-release). `gh release create v0.2.0 PhysiMind-0.2.0-android.apk --title "PhysiMind 0.2.0" --notes "…"`
