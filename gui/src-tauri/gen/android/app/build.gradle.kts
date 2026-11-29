@@ -58,6 +58,11 @@ android {
             if (releaseKeystore != null) {
                 signingConfig = signingConfigs.getByName("release")
             }
+            // phones only: every Android 12+ phone (minSdk 31) is arm64; x86 is for emulators. Set here, not only by
+            // `--target`, since Tauri leaves earlier builds' libraries in jniLibs and they would be packed too.
+            ndk {
+                abiFilters += listOf("arm64-v8a")
+            }
             optimization {
                enable = true
             }

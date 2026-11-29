@@ -35,8 +35,9 @@ A release is found only if all of these hold:
 - **Tag** `v<version>`, for example `v0.2.0`. `<version>` is `major.minor.patch`, the same as `version` in
   `gui/src-tauri/tauri.conf.json` of the build. The check compares the numbers part by part (`0.10.0` is newer than
   `0.9.0`); a suffix after `-` or `+` is ignored.
-- **Asset** named exactly `PhysiMind-<version>-android.apk`: one universal APK (all ABIs), for example
-  `PhysiMind-0.2.0-android.apk`. Other assets (an `.aab` for Play, checksums) may sit beside it.
+- **Asset** named exactly `PhysiMind-<version>-android.apk`: one APK for arm64 (every phone the app runs on:
+  Android 12 or newer), for example `PhysiMind-0.2.0-android.apk`. The release build packs arm64 only
+  (`abiFilters` in `gen/android/app/build.gradle.kts`); x86 is for emulators, in debug builds. Other assets (an `.aab` for Play, checksums) may sit beside it.
 - **Signed with the same release key every time.** Android installs an update only over an app signed with the same
   key, so a debug-signed APK can't update a release one, and losing the key means a fresh install (and the data's
   key with it: see docs/shells.md, Backups). Keep the keystore out of the repo.
@@ -48,7 +49,7 @@ The download is opened only if its URL starts with `https://github.com/zuchiangm
 
 1. Set `version` in `gui/src-tauri/tauri.conf.json` (and `CFBundleShortVersionString` in `gen/apple/project.yml`),
    and raise the build number by 1 in the four places above.
-2. Build the signed universal APK: `(cd gui && npx tauri android build --apk)`, with `HEALTH_ANDROID_KEYSTORE`,
+2. Build the signed APK: `(cd gui && npx tauri android build --apk --target aarch64)`, with `HEALTH_ANDROID_KEYSTORE`,
    `HEALTH_ANDROID_KEY_ALIAS` and `HEALTH_ANDROID_KEYSTORE_PASSWORD` (and `HEALTH_ANDROID_KEY_PASSWORD` if the key has
    its own) set in the environment: `gen/android/app/build.gradle.kts` signs the release with them. The commands are
    in the README; the keystore stays outside the repo.

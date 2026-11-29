@@ -31,7 +31,7 @@ export HEALTH_ANDROID_KEY_ALIAS=release_key                               # the 
 printf 'Keystore password: '; read -rs HEALTH_ANDROID_KEYSTORE_PASSWORD; echo; export HEALTH_ANDROID_KEYSTORE_PASSWORD
 # only if the key has a password of its own: HEALTH_ANDROID_KEY_PASSWORD, read the same way
 
-(cd gui && npx tauri android build --apk)            # one universal APK, all ABIs, signed
+(cd gui && npx tauri android build --apk --target aarch64)   # arm64 (every Android 12+ phone), signed
 cp gui/src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk PhysiMind-0.1.0-android.apk
 "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs PhysiMind-0.1.0-android.apk
 ```

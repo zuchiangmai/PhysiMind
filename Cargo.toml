@@ -48,3 +48,12 @@ opt-level = 3
 debug = "line-tables-only"
 [profile.dev.package.health-ocr]
 opt-level = 3
+
+# Release builds (the apps, the desktop sidecar): no symbol table (a third of the Android library, unused at run
+# time), and the whole program optimised together, which drops what no caller uses. Panics still unwind: the runtime
+# catches one in an op and rolls back. A crash's stack trace then has addresses only: rebuild the same commit with
+# CARGO_PROFILE_RELEASE_STRIP=none to read it.
+[profile.release]
+strip = "symbols"
+lto = "fat"
+codegen-units = 1
