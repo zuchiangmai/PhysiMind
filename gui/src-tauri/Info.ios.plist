@@ -22,7 +22,7 @@
   <key>ITSAppUsesNonExemptEncryption</key>
   <false/>
   <key>NSLocalNetworkUsageDescription</key>
-  <string>Sync health data directly with your other devices on the same network.</string>
+  <string>Sync health data directly with your other devices on the same network, and let AI apps you allow read it for a while.</string>
   <key>NSCameraUsageDescription</key>
   <string>Scan a lab device's code or another device's link code, and photograph lab reports.</string>
   <key>NSPhotoLibraryUsageDescription</key>

@@ -48,7 +48,7 @@
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>PhysiMind adds the body composition measured in the lab (weight, height, BMI, body fat, lean body mass, waist) to Apple Health.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Sync health data directly with your other devices on the same network.</string>
+	<string>Sync health data directly with your other devices on the same network, and let AI apps you allow read it for a while.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Choose photos of lab reports for PhysiMind to read on this device.</string>
 	<key>UILaunchStoryboardName</key>

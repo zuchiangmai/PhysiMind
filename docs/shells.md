@@ -63,8 +63,19 @@ plugins/tauri-plugin-health-platform   native services for mobile (now: root key
 - Look: Konsta UI on Tailwind (decision 103): iOS's on iPhone, iPad and desktop, Material's on Android.
 - Layout (any narrow window, decisions 88, 97): under 760 px wide, a floating tab bar at the bottom (Dashboard, Add,
   More) instead of the side panel; every screen has an address and one way back at the top (decisions 105, 106). Wider (desktop, iPad) keeps the
-  side panel. Safe areas for the notch and the home indicator; 16 px fields. Agent access (desktop agent apps) is
-  hidden on phones.
+  side panel. Safe areas for the notch and the home indicator; 16 px fields.
+- Agent access on a phone (`health-runtime/src/agent.rs`, `health-connect/src/agent.rs`, `gui/src/screens/agents.tsx`):
+  the person opens the interface for 15 minutes or an hour, after a native question the runtime words
+  (`agent_open`); the page can't open, word or widen it. The opening is a read-only grant (`GrantSpec.opening`);
+  MCP over HTTPS on port 47651 of the phone's private Wi-Fi addresses only (never cellular, VPN or loopback), only
+  `POST /mcp`, only the opening's token, no `Origin`, a `Host` naming the address; the certificate comes from the
+  app's own CA, name-constrained to private and loopback addresses, its key in the vault (never synced, backed up or
+  handed over). It ends when the time is up, when closed, when the data locks or is wiped; one a crash left is revoked
+  when the data opens. The app answers only in the foreground: the screen stays on, the background pauses it and the
+  foreground resumes it. A computer connects with Claude Code (`claude mcp add --transport http`, started with
+  `NODE_EXTRA_CA_CERTS`) or `mcp-remote` for apps that run MCP servers themselves; the page gives both, and the
+  certificate through the share sheet. Listening doesn't trigger iOS's local network prompt; guest and office networks
+  that isolate clients block it.
 - The camera permission text is in `Info.ios.plist` (merged by Tauri) and `gen/apple/project.yml`.
 - Apple Health / Health Connect (plan in the owner's notes; `health-runtime/src/syshealth.rs`): one device of the
   person's reads the phone's store into the data and writes the lab's body composition back; the platform plugin only

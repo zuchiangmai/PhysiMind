@@ -54,7 +54,7 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: $(PRODUCT_BUNDLE_IDENTIFIER).physimind
             CFBundleURLSchemes: [physimind]
-        NSLocalNetworkUsageDescription: "Sync health data directly with your other devices on the same network."
+        NSLocalNetworkUsageDescription: "Sync health data directly with your other devices on the same network, and let AI apps you allow read it for a while."
         NSCameraUsageDescription: "Scan a lab device's code or another device's link code, and photograph lab reports."
         NSPhotoLibraryUsageDescription: "Choose photos of lab reports for PhysiMind to read on this device."
         NSHealthShareUsageDescription: "PhysiMind reads your steps, heart rate, sleep, body measurements and more from Apple Health and keeps them with your other health data, on this device and your other devices."

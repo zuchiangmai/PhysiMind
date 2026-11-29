@@ -17,7 +17,8 @@ import LINKS from "../links.json";
  *    signalling only;
  *  - Apple Health / Health Connect: read only once connected, by one device, kept like other data; the lab's body
  *    composition written back; hidden from agents unless a grant allows it (decisions 117–124);
- *  - agents (a computer's MCP) only through grants, every call audited;
+ *  - agents only through grants, every call audited: a computer's MCP; on a phone, the agents on its Wi-Fi while the
+ *    person opens access (an hour at most, reading only);
  *  - the update check (Android) asks GitHub only when tapped; nothing else is sent. */
 function Privacy() {
   const here = isMobile ? t("this device") : t("this computer");
@@ -66,7 +67,9 @@ function Privacy() {
     [
       t("Who else can read it"),
       [
-        ...(isMobile ? [] : [t("AI assistants (MCP) read your health data only within the access you grant in Agent access, and every read is recorded there.")]),
+        isMobile
+          ? t("AI apps on the same Wi-Fi can read your health data only while you open Agent access (an hour at most), only what you chose there, and never change it. Every read is recorded there.")
+          : t("AI assistants (MCP) read your health data only within the access you grant in Agent access, and every read is recorded there."),
         t("Data from Apple Health or Health Connect, and results worked out from it, are kept from AI assistants unless you allow it for them."),
         isAndroid
           ? t("Nothing else is sent anywhere. Check for updates asks GitHub for the latest version only when you tap it, and sends nothing about you.")
