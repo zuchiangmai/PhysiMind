@@ -69,8 +69,11 @@ plugins/tauri-plugin-health-platform   native services for mobile (now: root key
   (`agent_open`); the page can't open, word or widen it. The opening is a read-only grant (`GrantSpec.opening`);
   MCP over HTTPS on port 47651 of the phone's private Wi-Fi addresses only (never cellular, VPN or loopback), only
   `POST /mcp`, only the opening's token, no `Origin`, a `Host` naming the address; the certificate comes from the
-  app's own CA, name-constrained to private and loopback addresses, its key in the vault (never synced, backed up or
-  handed over). It ends when the time is up, when closed, when the data locks or is wiped; one a crash left is revoked
+  app's own CA, name-constrained to 10/8, 172.16/12 and 192.168/16 with every DNS and email name excluded, valid two
+  years and replaced 30 days before, its key in the vault (never synced, backed up or handed over); the page gives its
+  fingerprint as OpenSSL prints it, to compare on the computer, and can make a new one. Each connection has one
+  deadline for the handshake and head (5 s) and one for the body (10 s), however slowly bytes arrive; stopping cuts
+  off open connections. It ends when the time is up, when closed, when the data locks or is wiped; one a crash left is revoked
   when the data opens. The app answers only in the foreground: the screen stays on, the background pauses it and the
   foreground resumes it. A computer connects with Claude Code (`claude mcp add --transport http`, started with
   `NODE_EXTRA_CA_CERTS`) or `mcp-remote` for apps that run MCP servers themselves; the page gives both, and the
