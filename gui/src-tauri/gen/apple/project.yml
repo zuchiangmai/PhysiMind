@@ -46,6 +46,9 @@ targets:
       properties:
         CFBundleDisplayName: PhysiMind
         LSRequiresIPhoneOS: true
+        # export compliance: the encryption only protects the person's own data and authenticates (owner,
+        # 2026-11-29: exempt), so uploads don't ask
+        ITSAppUsesNonExemptEncryption: false
         # physimind://whoop: WHOOP's sign-in coming back through the site's page, until Universal Links are set up
         # (the deep-link plugin writes the same at build time; this keeps it through `xcodegen generate`)
         CFBundleURLTypes:

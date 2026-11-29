@@ -18,6 +18,9 @@
       </array>
     </dict>
   </array>
+  <!-- export compliance: exempt (owner, 2026-11-29) -->
+  <key>ITSAppUsesNonExemptEncryption</key>
+  <false/>
   <key>NSLocalNetworkUsageDescription</key>
   <string>Sync health data directly with your other devices on the same network.</string>
   <key>NSCameraUsageDescription</key>
