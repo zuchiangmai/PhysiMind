@@ -91,15 +91,20 @@ extension PlatformPlugin {
     let args = try invoke.parseArgs(ShareArgs.self)
     let url = URL(fileURLWithPath: args.path)
     DispatchQueue.main.async {
-      guard let vc = self.manager.viewController else {
+      guard var vc = self.manager.viewController else {
         invoke.reject("no window to share from")
         return
       }
+      // from whatever is on top: iOS ignores a second presentation from the same one
+      while let top = vc.presentedViewController { vc = top }
       let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
-      // iPad: the sheet is a popover and needs an anchor
-      sheet.popoverPresentationController?.sourceView = vc.view
-      sheet.popoverPresentationController?.sourceRect = CGRect(x: vc.view.bounds.midX, y: vc.view.bounds.midY, width: 0, height: 0)
-      sheet.popoverPresentationController?.permittedArrowDirections = []
+      // iPad only: there the sheet is a popover and needs an anchor (the middle, no arrow). On an iPhone it stays the
+      // system's sheet from the bottom: recent iOS honours a popover anchor there too and drew a narrow, clipped one.
+      if vc.traitCollection.userInterfaceIdiom == .pad, let pop = sheet.popoverPresentationController {
+        pop.sourceView = vc.view
+        pop.sourceRect = CGRect(x: vc.view.bounds.midX, y: vc.view.bounds.midY, width: 0, height: 0)
+        pop.permittedArrowDirections = []
+      }
       vc.present(sheet, animated: true)
       invoke.resolve()
     }
