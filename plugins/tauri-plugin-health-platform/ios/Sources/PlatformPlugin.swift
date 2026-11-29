@@ -21,6 +21,13 @@ class StoreArgs: Decodable {
 /// Native services for the mobile shell. Keys: Keychain generic passwords, this device only, readable after first
 /// unlock, never in backups. Keep `service` unchanged: existing keys are stored under it.
 class PlatformPlugin: Plugin {
+  /// The page lays itself out over the whole screen (viewport-fit=cover) and keeps clear of the notch and the home
+  /// indicator with env(safe-area-inset-*). The web view's scroll view must not inset it for the safe area too:
+  /// UIKit's adjustment (62 + 34 pt on an iPhone 17 Pro Max) is counted twice, and once WebKit recomputes the visible
+  /// area (the keyboard or the scanner closing) the page's viewport ends that much short of the screen's bottom.
+  public override func load(webview: WKWebView) {
+    webview.scrollView.contentInsetAdjustmentBehavior = .never
+  }
   private let service = "com.zuchiangmai.health.root-key"
 
   @objc public func keyLoad(_ invoke: Invoke) throws {

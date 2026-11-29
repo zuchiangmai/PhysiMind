@@ -11,6 +11,13 @@ import "./app.css";
 const root = document.documentElement;
 root.classList.add("h-full", "overflow-hidden", "overscroll-none");
 document.body.classList.add("h-full", "overflow-hidden", "overscroll-none");
+// iOS scrolls the document itself to show a field above the keyboard and doesn't always scroll it back, which leaves
+// the app shifted with a gap at an edge. Once the keyboard has gone (the visible area is the whole window again), the
+// document is put back where it belongs.
+window.visualViewport?.addEventListener("resize", () => {
+  const v = window.visualViewport!;
+  if (v.height >= window.innerHeight - 1 && (window.scrollX || window.scrollY)) window.scrollTo(0, 0);
+});
 
 /** Konsta's root, as Konsta has it: its App sets the look (iOS's or Material's, as More › Appearance has them,
  *  the platform's by default) and, with `safeAreas`, the safe areas its bars and sheets pad by (the notch, the
