@@ -1,9 +1,10 @@
 //! The shell contract the UI (`gui/src/api.ts`) relies on, identical on every platform:
 //! - commands: `op`, `unlock`, `init_profile`, `clear_data`, `core_path`, `agent_clients`, `connect_agent`,
 //!   `ocr_status`, `ocr_install`, `set_language`, `open_link`, `shell_info`; for files the system hands over or
-//!   takes (mobile): `stage_file`, `unstage_file`, `export_path`, `share_file`
+//!   takes (mobile): `stage_file`, `unstage_file`, `export_path`, `share_file`; a phone's agent interface:
+//!   `agent_open` (after a native confirmation), `agent_close`, `agent_status`, `agent_share_ca`
 //! - events: `health:status` (`{ up, locked?, need_init?, error? }`), `health:changed`, `health:locked`,
-//!   `health:unlocked`, `health:sync`, `menu`
+//!   `health:unlocked`, `health:sync`, `health:agent`, `menu`
 //!
 //! Behind it, one host per platform: the `health serve` sidecar on desktop, the in-process runtime on mobile.
 //! Native gates (biometrics before unlock, confirmation before handing data over) belong in these Rust commands,
@@ -192,6 +193,10 @@ pub fn run() {
         host::clear_data,
         host::core_path,
         host::agent_clients,
+        host::agent_open,
+        host::agent_close,
+        host::agent_status,
+        host::agent_share_ca,
         host::connect_agent,
         host::ocr_status,
         host::ocr_install,

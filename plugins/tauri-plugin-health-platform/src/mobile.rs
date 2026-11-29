@@ -54,6 +54,33 @@ impl<R: Runtime> NativePlatform<R> {
             .map_err(|e| e.to_string())
     }
 
+    /// A native yes/no question (`[title, message, ok, cancel]`), made by Rust so a page can't word it; waits for
+    /// the answer. Call it off the main thread.
+    pub fn confirm(&self, text: &[String; 4]) -> Result<bool, String> {
+        #[derive(Serialize)]
+        struct Ask<'a> {
+            title: &'a str,
+            message: &'a str,
+            ok: &'a str,
+            cancel: &'a str,
+        }
+        #[derive(Deserialize)]
+        struct Answer {
+            ok: bool,
+        }
+        let [title, message, ok, cancel] = text;
+        let a: Answer = self.0.run_mobile_plugin("confirm", Ask { title, message, ok, cancel }).map_err(|e| e.to_string())?;
+        Ok(a.ok)
+    }
+
+    /// Keeps the screen on (iOS: the idle timer off; Android: FLAG_KEEP_SCREEN_ON) while agents may read.
+    pub fn keep_awake(&self, on: bool) -> Result<(), String> {
+        self.0
+            .run_mobile_plugin::<serde::de::IgnoredAny>("keepAwake", serde_json::json!({ "on": on }))
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }
+
     /// The system share sheet for a file (Android: it must be in the app's cache directory).
     pub fn share(&self, path: &str, mime: &str) -> Result<(), String> {
         #[derive(Serialize)]

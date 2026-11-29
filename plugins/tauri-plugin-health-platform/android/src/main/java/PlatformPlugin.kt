@@ -41,6 +41,19 @@ class ShareArgs {
 }
 
 @InvokeArg
+class ConfirmArgs {
+    lateinit var title: String
+    lateinit var message: String
+    lateinit var ok: String
+    lateinit var cancel: String
+}
+
+@InvokeArg
+class AwakeArgs {
+    var on: Boolean = false
+}
+
+@InvokeArg
 class StoreArgs {
     lateinit var id: String
     lateinit var value: String
@@ -180,6 +193,39 @@ class PlatformPlugin(private val activity: Activity) : Plugin(activity) {
             invoke.resolve()
         } catch (e: Exception) {
             invoke.reject("keystore delete failed: ${e.message}")
+        }
+    }
+
+    /** A yes/no question the runtime worded (opening the agent interface); resolves with the answer. */
+    @Command
+    fun confirm(invoke: Invoke) {
+        val args = invoke.parseArgs(ConfirmArgs::class.java)
+        activity.runOnUiThread {
+            var answered = false
+            fun answer(ok: Boolean) {
+                if (!answered) {
+                    answered = true
+                    invoke.resolve(JSObject().put("ok", ok))
+                }
+            }
+            android.app.AlertDialog.Builder(activity)
+                .setTitle(args.title)
+                .setMessage(args.message)
+                .setPositiveButton(args.ok) { _, _ -> answer(true) }
+                .setNegativeButton(args.cancel) { _, _ -> answer(false) }
+                .setOnDismissListener { answer(false) }
+                .show()
+        }
+    }
+
+    /** Keeps the screen on while agents may read (the app must stay in the foreground to answer them). */
+    @Command
+    fun keepAwake(invoke: Invoke) {
+        val args = invoke.parseArgs(AwakeArgs::class.java)
+        activity.runOnUiThread {
+            val flag = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+            if (args.on) activity.window.addFlags(flag) else activity.window.clearFlags(flag)
+            invoke.resolve()
         }
     }
 

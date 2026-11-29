@@ -525,6 +525,28 @@ pub(crate) fn open_update(url: String) -> Result<(), Value> {
     Err(json!({ "code": "no_op", "message": "not on a computer" }))
 }
 
+/// A phone's agent interface (mobile.rs): a computer gives agents an MCP config instead (agents.tsx).
+#[tauri::command]
+pub(crate) fn agent_open(spec: Value, lang: String) -> Result<Value, Value> {
+    let _ = (spec, lang);
+    Err(json!({ "code": "no_op", "message": "not on a computer" }))
+}
+
+#[tauri::command]
+pub(crate) fn agent_close() -> Result<(), Value> {
+    Ok(())
+}
+
+#[tauri::command]
+pub(crate) fn agent_status() -> Result<Value, Value> {
+    Ok(json!({ "open": false }))
+}
+
+#[tauri::command]
+pub(crate) fn agent_share_ca() -> Result<(), Value> {
+    Err(json!({ "code": "no_op", "message": "not on a computer" }))
+}
+
 /// A phone's WHOOP sign-in (mobile.rs): a computer's goes through serve (`whoop.begin` with `open`).
 #[tauri::command]
 pub(crate) fn whoop_sign_in(client_id: String, client_secret: String) -> Result<Value, Value> {

@@ -115,6 +115,43 @@ extension PlatformPlugin {
   }
 }
 
+extension PlatformPlugin {
+  /// A yes/no question the runtime worded (opening the agent interface); resolves with the answer.
+  @objc public func confirm(_ invoke: Invoke) throws {
+    let args = try invoke.parseArgs(ConfirmArgs.self)
+    DispatchQueue.main.async {
+      guard let vc = self.manager.viewController else {
+        invoke.reject("no window to ask from")
+        return
+      }
+      let alert = UIAlertController(title: args.title, message: args.message, preferredStyle: .alert)
+      alert.addAction(UIAlertAction(title: args.cancel, style: .cancel) { _ in invoke.resolve(["ok": false]) })
+      alert.addAction(UIAlertAction(title: args.ok, style: .default) { _ in invoke.resolve(["ok": true]) })
+      vc.present(alert, animated: true)
+    }
+  }
+
+  /// Keeps the screen on while agents may read (the app must stay in the foreground to answer them).
+  @objc public func keepAwake(_ invoke: Invoke) throws {
+    let args = try invoke.parseArgs(AwakeArgs.self)
+    DispatchQueue.main.async {
+      UIApplication.shared.isIdleTimerDisabled = args.on
+      invoke.resolve()
+    }
+  }
+}
+
+class ConfirmArgs: Decodable {
+  let title: String
+  let message: String
+  let ok: String
+  let cancel: String
+}
+
+class AwakeArgs: Decodable {
+  let on: Bool
+}
+
 @_cdecl("init_plugin_health_platform")
 func initPlugin() -> Plugin {
   return PlatformPlugin()

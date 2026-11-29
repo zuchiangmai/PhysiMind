@@ -146,6 +146,52 @@ pub(crate) fn open_update(app: AppHandle, url: String) -> std::result::Result<()
     app.opener().open_url(url, None::<&str>).map_err(|e| json!({ "code": "open_failed", "message": e.to_string() }))
 }
 
+/// Opens the agent interface: the runtime checks the request and words the question (reading only, an hour at
+/// most), the person answers it natively, then the runtime opens. A page can't open it without that answer, nor
+/// word or widen it. `lang`: the page's language for the question.
+#[tauri::command(async)]
+pub(crate) fn agent_open(app: AppHandle, spec: Value, lang: String) -> std::result::Result<Value, Value> {
+    let rt = runtime(&app)?;
+    let spec = health_runtime::agent::OpenSpec::parse(&spec).map_err(|e| error_json(&e))?;
+    let platform = current(&app);
+    let yes = platform
+        .health_platform()
+        .confirm(&health_runtime::agent::confirm_text(&spec, &lang))
+        .map_err(|e| json!({ "code": "confirm_failed", "message": e }))?;
+    if !yes {
+        return Err(json!({ "code": "cancelled", "message": "" }));
+    }
+    let opened = rt.agent_open(&spec).map_err(|e| error_json(&e))?;
+    // the app answers only in the foreground: the screen stays on while it is open
+    let _ = platform.health_platform().keep_awake(true);
+    Ok(opened)
+}
+
+#[tauri::command(async)]
+pub(crate) fn agent_close(app: AppHandle) -> std::result::Result<(), Value> {
+    runtime(&app)?.agent_close();
+    Ok(())
+}
+
+/// Whether it is open, the addresses, what was read and turned away (never the token).
+#[tauri::command(async)]
+pub(crate) fn agent_status(app: AppHandle) -> std::result::Result<Value, Value> {
+    runtime(&app)?.agent_status().map_err(|e| error_json(&e))
+}
+
+/// The share sheet for the CA certificate (public: what a computer trusts to reach this phone).
+#[tauri::command(async)]
+pub(crate) fn agent_share_ca(app: AppHandle) -> std::result::Result<(), Value> {
+    let fail = |m: String| json!({ "code": "export_failed", "message": m });
+    let status = runtime(&app)?.agent_status().map_err(|e| error_json(&e))?;
+    let pem = status["ca_pem"].as_str().ok_or_else(|| fail("no certificate yet".into()))?;
+    let dir = app.path().app_cache_dir().map_err(|e| fail(e.to_string()))?.join("export");
+    std::fs::create_dir_all(&dir).map_err(|e| fail(e.to_string()))?;
+    let path = dir.join("physimind-agent-ca.pem");
+    std::fs::write(&path, pem).map_err(|e| fail(e.to_string()))?;
+    current(&app).health_platform().share(&path.to_string_lossy(), "application/x-pem-file").map_err(fail)
+}
+
 /// The system share sheet for a file the app wrote (an export, a backup).
 #[tauri::command(async)]
 pub(crate) fn share_file(app: AppHandle, path: String, mime: String) -> std::result::Result<(), String> {
@@ -243,6 +289,13 @@ fn store_err(e: String) -> Error {
 /// Runtime events in the desktop shell's event names, so the UI treats both hosts alike.
 fn relay(event: &str, data: Value) {
     let Some(app) = APP.lock().unwrap_or_else(|e| e.into_inner()).clone() else { return };
+    if event == "agent" && data["open"] == false {
+        // an event may come on any thread, the main one too, where a native call waiting for it would hang
+        let app = current(&app);
+        std::thread::spawn(move || {
+            let _ = app.health_platform().keep_awake(false);
+        });
+    }
     if event != "status" {
         let _ = app.emit(&format!("health:{event}"), data);
         return;
@@ -296,11 +349,18 @@ pub(crate) fn run(builder: tauri::Builder<Wry>) {
             let Ok(rt) = runtime(window.app_handle()) else { return };
             match event {
                 // iOS: willResignActive, Android: onPause. A timestamp only, so it stays on this thread.
-                WindowEvent::Suspended => rt.lifecycle(Lifecycle::Background),
+                // Agents: no listener while away (iOS takes it anyway), the opening kept.
+                WindowEvent::Suspended => {
+                    rt.lifecycle(Lifecycle::Background);
+                    rt.agent_pause();
+                }
                 // iOS: didBecomeActive / willEnterForeground, Android: onResume / focus. Returning may close the
                 // profile, which waits for a running op: keep that off the UI thread.
                 WindowEvent::Resumed | WindowEvent::Focused(true) => {
-                    std::thread::spawn(move || rt.lifecycle(Lifecycle::Foreground));
+                    std::thread::spawn(move || {
+                        rt.lifecycle(Lifecycle::Foreground);
+                        rt.agent_resume();
+                    });
                 }
                 _ => {}
             }
