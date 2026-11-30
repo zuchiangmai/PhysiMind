@@ -290,6 +290,7 @@ An independent review (2026-11-22) shaped this revision.
 - **`health-connect` HTTP.**
   - JSON GET/POST to one allowed base, with no redirects, connect 15 s, request 60 s, and a body limit of 32 MiB (an inbox page is up to 16 MB of ciphertext, about 22 MB as JSON).
   - Errors are reduced to codes (`network`, `server`, or the backend's `{err}`). ureq's messages carry URLs with the channel or pk, so they're never shown or logged.
+  - One stream: a power bike's public live readings (server-sent events, no overall timeout; the server sends a comment every 15 s). The runtime's `bike.rs` reads it on a thread while the page asks, and never logs a reading.
 - **`--offline`** (decision 36): a global flag and `HEALTH_OFFLINE=1`; the `Backend` adapter then refuses every call with `offline`.
 - **Config** (`health-api::account`):
   - The base is `https://api-dev-health.4seas.xyz` (the owner's rule: dev only), `aud` = host with port, the lab key `did:key:z6MkmpEv…` (`lab`), and the dev backend's attestation key.

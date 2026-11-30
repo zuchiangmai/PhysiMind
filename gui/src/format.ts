@@ -255,6 +255,8 @@ export function explain(code: string, message = ""): string {
     port_busy: tk("Another program uses the port WHOOP's sign-in comes back to. Close it and connect again."),
     line_open: tk("Choose a measure for every line, or skip it."),
     no_device: tk("That device doesn't exist or isn't open for self-service."),
+    not_ready: tk("The device isn't ready yet. Try again shortly."),
+    no_test: tk("No test was started on this bike from this device."),
     integrity: tk("A downloaded file wasn't the expected one and was discarded. Try again later."),
   };
   return known[code] ? t(known[code]) : message || code;

@@ -3,6 +3,7 @@
 
 pub mod account;
 mod lab;
+pub use lab::{bike_sample, bike_state};
 pub mod mcp;
 mod ops;
 pub mod sync;

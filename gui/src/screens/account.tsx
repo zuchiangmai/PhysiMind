@@ -36,11 +36,12 @@ export function useInbox() {
       try {
         await op<Polled>("inbox.poll");
         last = Date.now();
-        // once per opening: lab self-service results that came in meanwhile (ForceDecks in the last 7 days, a seca
+        // once per opening: lab self-service results that came in meanwhile (ForceDecks and power bikes in the last 7 days, a seca
         // measurement still waiting), as the web does on opening
         if (!caughtUp) {
           caughtUp = true;
           await op("fd.catch_up").catch(() => {});
+          await op("bike.catch_up").catch(() => {});
           const seca = await op<{ pending?: unknown }>("seca.show").catch(() => ({ pending: undefined }));
           if (seca.pending) await op("seca.poll").catch(() => {});
         }

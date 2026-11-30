@@ -12,7 +12,7 @@
 
 use crate::account::{Net, account_or_make, backend_error, register, signed, state, update};
 use health_core::error::{Error, Kind, Result};
-use health_core::vault::{FdKept, LabSelf, SecaKept, SecaPdf, SecaTicket, State};
+use health_core::vault::{BikeKept, FdKept, LabSelf, SecaKept, SecaPdf, SecaTicket, State};
 use health_proto::account::Account;
 use health_proto::b64::b64u;
 use health_proto::hpke;
@@ -22,6 +22,7 @@ use serde_json::{Map, Value as Json, json};
 
 const SECA_INFO: &[u8] = b"sibian-health-seca-1";
 const FD_INFO: &[u8] = b"zu-health-fd-1";
+const BIKE_INFO: &[u8] = b"zu-health-bike-1";
 /// Tickets, PDFs and results stay on the backend this long
 const KEEP_MS: i64 = 7 * 86_400_000;
 /// A seca measurement started less than this ago: check nobody is on the device first
@@ -172,7 +173,7 @@ pub struct DeviceReq {
 
 #[derive(Serialize, JsonSchema)]
 pub struct DeviceKind {
-    /// "seca", "forcedecks", or "lab" (a lab device without self-service)
+    /// "seca", "forcedecks", "bike" (a power bike), or "lab" (a lab device without self-service)
     pub kind: String,
     pub name: String,
     /// ForceDecks only: "available", "in_use" or "unavailable"
@@ -189,7 +190,7 @@ pub(crate) fn device(net: &Net, req: DeviceReq) -> Result<DeviceKind> {
         .backend
         .get(&format!("/h/1/dev/{}", req.device))
         .map_err(|c| if c == "gone" || c == "bad" { gone() } else { backend_error(c) })?;
-    let kind = b["kind"].as_str().filter(|k| matches!(*k, "seca" | "lab" | "forcedecks")).ok_or_else(server)?.to_string();
+    let kind = b["kind"].as_str().filter(|k| matches!(*k, "seca" | "lab" | "forcedecks" | "bike")).ok_or_else(server)?.to_string();
     let name = b["name"].as_str().unwrap_or(&req.device).to_string();
     let (state, since) = if kind == "forcedecks" {
         (b["state"].as_str().filter(|s| matches!(*s, "available" | "in_use" | "unavailable")).map(String::from), b["since"].as_i64())
@@ -589,4 +590,209 @@ pub(crate) fn fd_catch_up(net: &Net, _: crate::account::Empty) -> Result<FdCaugh
         }
     }
     Ok(FdCaughtUp { taken })
+}
+
+// ---- power bike (KICKR BIKE SHIFT) -----------------------------------------------------------------------
+// As the web's bike-flow.ts: start a test (the backend keeps it while the bike's PC reports each second), stop it,
+// then read its feed for the state and the sealed ride. The bike's live readings are public (the runtime's
+// bike.live reads them); nothing of this person's goes there.
+
+const BIKE_STATES: [&str; 3] = ["available", "in_use", "unavailable"];
+const BIKE_DETAILS: [&str; 4] = ["idle", "no_bike", "no_hr", "no_heartbeat"];
+const BIKE_REASONS: [&str; 5] = ["user", "idle", "offline", "max", "no_hr"];
+const BIKE_RESULTS: [&str; 3] = ["pending", "ready", "empty"];
+
+fn one_of(all: &[&str], v: &Json) -> Json {
+    v.as_str().filter(|s| all.contains(s)).map_or(Json::Null, |s| json!(s))
+}
+
+fn is_session_id(s: &str) -> bool {
+    let b = s.as_bytes();
+    b.len() == 36
+        && b.iter()
+            .enumerate()
+            .all(|(i, c)| if matches!(i, 8 | 13 | 18 | 23) { *c == b'-' } else { c.is_ascii_digit() || (b'a'..=b'f').contains(c) })
+        && b[14] == b'7'
+}
+
+/// The bike's state on its live stream: {state, detail, since, open}; None when it isn't one.
+pub fn bike_state(v: &Json) -> Option<Json> {
+    let state = v["state"].as_str().filter(|s| BIKE_STATES.contains(s))?;
+    Some(json!({
+        "state": state,
+        "detail": one_of(&BIKE_DETAILS, &v["detail"]),
+        "since": v["since"].as_i64(),
+        "open": v["open"].as_i64().unwrap_or(0).max(0),
+    }))
+}
+
+/// One second on the bike's live stream: {at, power, cadence, speed, distance, hr}, a reading not given null.
+pub fn bike_sample(v: &Json) -> Option<Json> {
+    let at = v["at"].as_i64()?;
+    let reading = |k: &str| v[k].as_f64().filter(|x| x.is_finite()).map_or(Json::Null, |x| json!(x));
+    Some(json!({
+        "at": at,
+        "power": reading("power"),
+        "cadence": reading("cadence"),
+        "speed": reading("speed"),
+        "distance": reading("distance"),
+        "hr": reading("hr"),
+    }))
+}
+
+#[derive(Serialize, JsonSchema, Debug, PartialEq)]
+pub struct BikeSession {
+    pub id: String,
+    /// "open" or "closed"
+    pub state: String,
+    pub from: i64,
+    pub to: Option<i64>,
+    /// Why it ended: "user", "idle", "offline", "max" or "no_hr"
+    pub reason: Option<String>,
+    /// The ride: "pending", "ready" or "empty"
+    pub result: Option<String>,
+}
+
+fn bike_session(v: &Json) -> Option<BikeSession> {
+    let id = v["id"].as_str().filter(|s| is_session_id(s))?;
+    let state = v["state"].as_str().filter(|s| matches!(*s, "open" | "closed"))?;
+    let pick = |all: &[&str], k: &str| v[k].as_str().filter(|s| all.contains(s)).map(String::from);
+    Some(BikeSession {
+        id: id.into(),
+        state: state.into(),
+        from: v["from"].as_i64()?,
+        to: v["to"].as_i64(),
+        reason: pick(&BIKE_REASONS, "reason"),
+        result: pick(&BIKE_RESULTS, "result"),
+    })
+}
+
+/// The test kept for `device` with the current account.
+fn bike_saved(net: &Net, device: &str) -> Result<Option<(Account, BikeKept)>> {
+    let Some(a) = existing(net)? else { return Ok(None) };
+    let k = kept(&state(net)?, &a.id).bike.get(device).cloned();
+    Ok(k.map(|k| (a, k)))
+}
+
+#[derive(Serialize, JsonSchema)]
+pub struct BikeStarted {
+    pub session: String,
+}
+
+/// Starts a test on the bike (or gets back the one this account has open there, with a new feed). `not_ready`:
+/// the bike or the heart rate strap isn't ready.
+pub(crate) fn bike_start(net: &Net, req: DeviceReq) -> Result<BikeStarted> {
+    valid_device(&req.device).map_err(|_| gone())?;
+    let (a, pk) = keyed(net)?;
+    let r = post(net, &a, "/h/1/bike", "health-bike", &[("op", json!("start")), ("device", json!(req.device)), ("pk", json!(pk))])?;
+    let session =
+        r["session"].as_str().or_else(|| r["session"]["id"].as_str()).filter(|s| is_session_id(s)).ok_or_else(server)?.to_string();
+    let feed = r["feed"].as_str().filter(|f| matches(f, 43..=43, b64url_char)).ok_or_else(server)?.to_string();
+    let now = net.now_ms;
+    keep(net, &a.id, &mut |l| {
+        let cursor = l.bike.get(&req.device).filter(|o| o.feed == feed).map_or(0, |o| o.cursor);
+        l.bike.insert(req.device.clone(), BikeKept { session: session.clone(), feed: feed.clone(), cursor, last: now });
+    })?;
+    Ok(BikeStarted { session })
+}
+
+/// Ends the test kept for the bike; the backend then seals the ride.
+pub(crate) fn bike_stop(net: &Net, req: DeviceReq) -> Result<Json> {
+    valid_device(&req.device)?;
+    let (a, k) = bike_saved(net, &req.device)?.ok_or_else(|| Error::new(Kind::Usage, "no_test", "no test was started on this bike"))?;
+    post(net, &a, "/h/1/bike", "health-bike", &[("op", json!("stop")), ("session", json!(k.session))])?;
+    Ok(json!({}))
+}
+
+#[derive(Serialize, JsonSchema)]
+pub struct BikeChecked {
+    /// The test kept for this bike, as its feed tells it; null when there is none
+    pub session: Option<BikeSession>,
+    /// Rides stored now
+    pub taken: u32,
+    /// Results that could never be read (skipped)
+    pub bad: u32,
+}
+
+/// Asks the feed once: the test's state, and takes any new rides into the database.
+pub(crate) fn bike_check(net: &Net, req: DeviceReq) -> Result<BikeChecked> {
+    valid_device(&req.device)?;
+    let Some((a, h)) = bike_saved(net, &req.device)? else { return Ok(BikeChecked { session: None, taken: 0, bad: 0 }) };
+    let (mut taken, mut bad) = (0, 0);
+    for _ in 0..MAX_PAGES {
+        let cursor = kept(&state(net)?, &a.id).bike.get(&req.device).filter(|e| e.feed == h.feed).map_or(0, |e| e.cursor);
+        let b = net.backend.get(&format!("/h/1/bike/{}?after={cursor}", h.feed)).map_err(backend_error)?;
+        let session = bike_session(&b["session"]).ok_or_else(server)?;
+        let mut next = cursor;
+        let mut stuck = false;
+        for it in b["items"].as_array().into_iter().flatten() {
+            let Some(seq) = it["seq"].as_i64().filter(|s| *s > next) else { continue };
+            match it["ct"].as_str() {
+                Some(ct) => match take(net, &a, ct, BIKE_INFO, &req.device) {
+                    Ok(Some((_, o, _))) => taken += u32::from(!matches!(o, health_core::result::Outcome::Seen)),
+                    Ok(None) => bad += 1,
+                    Err(_) => {
+                        stuck = true;
+                        break;
+                    }
+                },
+                None => bad += 1,
+            }
+            next = seq;
+        }
+        keep(net, &a.id, &mut |l| {
+            if let Some(e) = l.bike.get_mut(&req.device).filter(|e| e.feed == h.feed) {
+                e.cursor = e.cursor.max(next);
+            }
+        })?;
+        if stuck || b["more"] != true {
+            return Ok(BikeChecked { session: Some(session), taken, bad });
+        }
+    }
+    Err(server())
+}
+
+/// On opening the app: one check for each bike with a test started in the last 7 days.
+pub(crate) fn bike_catch_up(net: &Net, _: crate::account::Empty) -> Result<FdCaughtUp> {
+    let Some(a) = existing(net)? else { return Ok(FdCaughtUp { taken: 0 }) };
+    let devices: Vec<String> =
+        kept(&state(net)?, &a.id).bike.iter().filter(|(_, e)| net.now_ms - e.last <= KEEP_MS).map(|(d, _)| d.clone()).collect();
+    let mut taken = 0;
+    for device in devices {
+        if let Ok(r) = bike_check(net, DeviceReq { device }) {
+            taken += r.taken;
+        }
+    }
+    Ok(FdCaughtUp { taken })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_the_live_stream_as_the_web_does() {
+        let s = bike_state(&json!({"state": "available", "detail": "no_hr", "since": 5, "open": -2})).unwrap();
+        assert_eq!(s, json!({"state": "available", "detail": "no_hr", "since": 5, "open": 0}));
+        let s = bike_state(&json!({"state": "in_use", "detail": "other"})).unwrap();
+        assert_eq!(s, json!({"state": "in_use", "detail": null, "since": null, "open": 0}));
+        assert!(bike_state(&json!({"state": "broken"})).is_none());
+        let x = bike_sample(&json!({"at": 1000, "power": 180.5, "cadence": null, "hr": "90"})).unwrap();
+        assert_eq!(x, json!({"at": 1000, "power": 180.5, "cadence": null, "speed": null, "distance": null, "hr": null}));
+        assert!(bike_sample(&json!({"power": 1})).is_none());
+    }
+
+    #[test]
+    fn reads_a_test_from_its_feed() {
+        let id = "0193a5b2-7c1d-7e2f-8a3b-4c5d6e7f8091";
+        let s = bike_session(&json!({"id": id, "state": "closed", "from": 1, "to": 9, "reason": "idle", "result": "ready"})).unwrap();
+        assert_eq!(s.reason.as_deref(), Some("idle"));
+        assert_eq!(s.result.as_deref(), Some("ready"));
+        let s = bike_session(&json!({"id": id, "state": "open", "from": 1, "reason": "x"})).unwrap();
+        assert_eq!((s.to, s.reason, s.result), (None, None, None));
+        // not a UUIDv7, no state, no start
+        assert!(bike_session(&json!({"id": "0193a5b2-7c1d-4e2f-8a3b-4c5d6e7f8091", "state": "open", "from": 1})).is_none());
+        assert!(bike_session(&json!({"id": id, "from": 1})).is_none());
+        assert!(bike_session(&json!({"id": id, "state": "open"})).is_none());
+    }
 }

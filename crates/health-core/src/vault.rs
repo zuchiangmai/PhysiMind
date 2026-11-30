@@ -92,6 +92,9 @@ pub struct LabSelf {
     /// Per ForceDecks device
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub fd: BTreeMap<String, FdKept>,
+    /// Per power bike: the test last started on it
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub bike: BTreeMap<String, BikeKept>,
 }
 
 impl LabSelf {
@@ -137,6 +140,19 @@ pub struct FdKept {
     /// When a lease was last seen (ms): results are fetched once more within 7 days of it
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_lease: Option<i64>,
+}
+
+#[derive(Default, Clone, Serialize, Deserialize, PartialEq)]
+pub struct BikeKept {
+    /// The test (a UUIDv7)
+    pub session: String,
+    /// Token to read its state and result by
+    pub feed: String,
+    /// The last result seq taken
+    #[serde(default)]
+    pub cursor: i64,
+    /// When it was started (ms): asked about once more on opening the app within 7 days of it
+    pub last: i64,
 }
 
 /// A synced setting's clock: `set_at` is an HLC (`(ms << 16) | counter`), `set_by` a device id.

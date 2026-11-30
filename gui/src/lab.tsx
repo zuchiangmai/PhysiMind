@@ -1,9 +1,10 @@
 // Lab self-service (the web's self-device, seca-self, fd-self and self pages). A device carries a QR code with
-// `…/health/s/<device>` (seca mBCA Pro, VALD ForceDecks) or `…/health/d/<device>` (a short code): the phone scans
+// `…/health/s/<device>` (seca mBCA Pro, VALD ForceDecks, a power bike) or `…/health/d/<device>` (a short code): the phone scans
 // it, a computer types the id beside it. The core asks the backend what the device is (lab.device) and runs each
 // flow (seca.*, fd.*, self.code); this file is the pages. Results land like any lab result.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { codeTarget, isMobile, op, OpError, scanCode } from "./api";
+import { BikeSelf } from "./bike-self";
 import { letThrough, openedByLink } from "./deeplink";
 import forcedecksPhoto from "./devices/forcedecks.webp";
 import secaPhoto from "./devices/seca-mbca.webp";
@@ -14,7 +15,7 @@ import { go } from "./router";
 import { Btn, card, Heading, Loading } from "./ui";
 import { usePage } from "./page";
 
-type Kind = { kind: "seca" | "forcedecks" | "lab"; name: string; state?: string; since?: number };
+type Kind = { kind: "seca" | "forcedecks" | "bike" | "lab"; name: string; state?: string; since?: number };
 type Fail = (e: unknown) => string;
 
 const SECA_POLL_MS = 5_000;
@@ -147,6 +148,7 @@ export function LabSelfService({
   if (device?.page === "s" && !kind) return err ? <Problem text={err} /> : <Loading label={t("Opening…")} />;
   if (device && kind?.kind === "seca") return <SecaSelf device={device.id} errText={errText} showResults={showResults} />;
   if (device && kind?.kind === "forcedecks") return <FdSelf device={device.id} kind={kind} errText={errText} showResults={showResults} />;
+  if (device && kind?.kind === "bike") return <BikeSelf device={device.id} name={kind.name} errText={errText} />;
   if (device) return <ShortCode device={device.id} errText={errText} pollFast={pollFast} />;
   return (
     <section className="[&_h3]:mt-6">

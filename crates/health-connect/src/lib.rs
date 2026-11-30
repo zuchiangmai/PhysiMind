@@ -136,7 +136,9 @@ pub type Reply = Result<serde_json::Value, String>;
 
 /// Largest reply read: an inbox page holds up to 16 MB of ciphertext, about 22 MB as base64 in JSON.
 const MAX_REPLY: u64 = 32 * 1024 * 1024;
-const CODES: [&str; 8] = ["bad", "auth", "unknown", "busy", "gone", "clock", "slow", "upstream"];
+const CODES: [&str; 9] = ["bad", "auth", "unknown", "busy", "gone", "clock", "slow", "upstream", "not_ready"];
+/// Longest line read from an event stream
+const MAX_LINE: usize = 64 * 1024;
 
 impl Backend {
     /// `base` without a trailing slash, e.g. `https://api-dev-health.4seas.xyz`.
@@ -182,6 +184,71 @@ impl Backend {
 
     pub fn post(&self, path: &str, json: &str) -> Reply {
         read(self.agent.post(format!("{}{path}", self.base)).header("content-type", "application/json").send(json))
+    }
+
+    /// Reads a server-sent event stream: `on(event, data)` for each event, and `on("", "")` for a comment (a
+    /// keep-alive), so the caller can stop on any line by returning false. Ok when the stream ended or the caller
+    /// stopped; Err with a code (`network`, `slow`, `server`, …) when it couldn't be opened or broke.
+    pub fn stream(&self, path: &str, on: &mut dyn FnMut(&str, &str) -> bool) -> Result<(), String> {
+        use std::io::BufRead;
+        let tls = ureq::tls::TlsConfig::builder().root_certs(roots()).build();
+        // no overall timeout: the stream stays open; the server sends a comment line every 15 s
+        let agent: ureq::Agent = ureq::Agent::config_builder()
+            .tls_config(tls)
+            .user_agent("health-desktop")
+            .max_redirects(0)
+            .http_status_as_error(false)
+            .timeout_connect(Some(std::time::Duration::from_secs(15)))
+            .timeout_recv_response(Some(std::time::Duration::from_secs(30)))
+            .build()
+            .into();
+        let mut res =
+            agent.get(format!("{}{path}", self.base)).header("accept", "text/event-stream").call().map_err(|_| "network".to_string())?;
+        if !res.status().is_success() {
+            let text = res.body_mut().with_config().limit(MAX_LINE as u64).read_to_string().unwrap_or_default();
+            let code = serde_json::from_str::<serde_json::Value>(&text).ok().and_then(|v| v["err"].as_str().map(String::from));
+            return Err(code.filter(|c| CODES.contains(&c.as_str())).unwrap_or_else(|| "server".into()));
+        }
+        let mut lines = std::io::BufReader::new(res.body_mut().with_config().limit(u64::MAX).reader());
+        let (mut event, mut data) = (String::new(), String::new());
+        let mut buf = Vec::new();
+        loop {
+            buf.clear();
+            let n = lines.by_ref().take(MAX_LINE as u64).read_until(b'\n', &mut buf).map_err(|_| "network".to_string())?;
+            if n == 0 {
+                return Ok(());
+            }
+            if buf.last() != Some(&b'\n') && n >= MAX_LINE {
+                return Err("server".into());
+            }
+            let line = String::from_utf8_lossy(&buf);
+            let line = line.trim_end_matches(['\r', '\n']);
+            if line.is_empty() {
+                // the end of an event
+                let go = data.is_empty() || on(if event.is_empty() { "message" } else { &event }, &data);
+                event.clear();
+                data.clear();
+                if !go {
+                    return Ok(());
+                }
+            } else if line.starts_with(':') {
+                if !on("", "") {
+                    return Ok(());
+                }
+            } else {
+                let (field, value) = line.split_once(':').map_or((line, ""), |(f, v)| (f, v.strip_prefix(' ').unwrap_or(v)));
+                match field {
+                    "event" => event = value.to_string(),
+                    "data" => {
+                        if !data.is_empty() {
+                            data.push('\n');
+                        }
+                        data.push_str(value);
+                    }
+                    _ => {}
+                }
+            }
+        }
     }
 }
 

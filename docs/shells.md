@@ -28,7 +28,7 @@ plugins/tauri-plugin-health-platform   native services for mobile (now: root key
 
 ## The runtime (`health-runtime`)
 
-- `owner(name, req, opts)` alone reaches `runtime.status|init|wipe`, `sync.live` and `sync.answer`; `agent(token, ..)`
+- `owner(name, req, opts)` alone reaches `runtime.status|init|wipe`, `sync.live`, `sync.answer` and `bike.live`; `agent(token, ..)`
   resolves the grant itself (`access.resolve`); network ops are refused to agents (audited). Both return
   `Outcome { value, withheld }`.
 - It owns what `health serve`'s State used to (plan P1a): the single writer, network ops (the profile is locked only
@@ -48,11 +48,18 @@ plugins/tauri-plugin-health-platform   native services for mobile (now: root key
   - VALD ForceDecks: a profile per device (the device's screen shows `<timestamp> <label>`, the person picks that
     name), start a lease, test on the device, results read from the feed (every 3 s while something moves);
   - other lab devices: the 6-digit code (`self.code`), the result through the inbox.
-  - power bike (KICKR): rides are made on the web; a phone shows the rides that sync to it (the dashboard's card
-    with normalized power, `#/report/bike` with each ride's curves). Scanning the bike isn't offered here yet.
+  - power bike (KICKR BIKE SHIFT, `gui/src/bike-self.tsx`, as the web's bike-self): the bike's live readings
+    (power, cadence, heart rate, speed) and whether the bike and the heart rate strap are ready; start a test
+    (`bike.start`; the backend refuses with `not_ready`), a clock while it runs (a warning after 15 s without a heart
+    rate), end it (`bike.stop`, or the backend ends it: no pedalling or no heart rate for 60 s, offline, 2 hours),
+    then the ride is read from the test's feed (`bike.check`, every 3 s) and stored. The live readings are public
+    (`GET /h/1/bike/<id>/live`, server-sent events): the runtime holds one stream per bike while the page asks
+    (`bike.live`, every second) and closes it 10 s after the asking stops; events wouldn't do, since the desktop
+    shell forwards them without their data. The rides then show on the dashboard's card and `#/report/bike`.
+    Not here: the web's testing-room screen (a computer beside the bike) and its get-the-app page.
   Results are sealed to the account's inbox key and stored as lab results; the state kept between visits is in the
-  vault (`LabSelf`), per device, never synced. On opening, ForceDecks results of the last 7 days and a waiting seca
-  measurement are fetched. Device photos are bundled (`gui/src/devices`).
+  vault (`LabSelf`), per device, never synced. On opening, ForceDecks results and power bike tests of the last 7
+  days and a waiting seca measurement are fetched. Device photos are bundled (`gui/src/devices`).
 - Link a new device by scanning its `ZUHL1:` code (pasting still works, decision 65).
 - Import (decision 106): the same choices everywhere: a lab report from the camera (touch screens), the photos or
   the files; an export or a backup from the files. Phones use the system's picker (the bytes are staged in the app's
@@ -155,9 +162,19 @@ after regenerating `gen/apple`, put those lines back and run `xcodegen generate`
   (`merge_fixtures.rs`, `ingest_fixtures.rs`).
 - `clippy` for the desktop and the iOS target.
 
+## Verified (2026-11-30)
+
+- The power bike flow against the backend's own code on loopback (in-memory store, a simulated bike PC reporting each
+  second; synthetic data), through `health serve` on a scratch profile: `lab.device` says `bike`, `bike.live` gets
+  the state and seconds, `bike.start` / `bike.stop`, `bike.check` takes the sealed ride (a second check takes
+  nothing), `labs.bike` reads it back with normalized power, `bike.start` without a heart rate is `not_ready`.
+- The page in a browser through that serve (phone size, Chinese and English): ready, riding with the clock, ended and
+  stored, the strap hint with start disabled.
+- Not run against the real bike: starting a test there acts on a real device.
+
 Never exercised yet: on a phone after the runtime move (Android blocked by a running `tauri android dev`); seca
 register / start / result and every ForceDecks step after the lookup (they act on real lab devices); scanning, camera
-capture and the share sheet; LAN sync after the move; the power bike's card and report on a phone; OCR on a phone; Android network ops with the bundled roots.
+capture and the share sheet; LAN sync after the move; the power bike (page, live stream, card and report) on a phone or a real bike; OCR on a phone; Android network ops with the bundled roots.
 
 WHOOP on a phone (D14): the shell's `whoop_sign_in` opens WHOOP's page; the sign-in returns to
 `https://zuchiangmai.com/health/whoop/app` (register it in the WHOOP developer app; not `/health/whoop`, which is the

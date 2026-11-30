@@ -26,6 +26,11 @@ pub trait Backend: Send + Sync {
     /// Any status, for the WHOOP relay (protocol 6), whose replies are WHOOP's own: `(status, JSON or null)`;
     /// Err only when nothing came back (`network`, `offline`).
     fn raw(&self, method: &str, path: &str, headers: &[(&str, &str)], body: &str) -> std::result::Result<(u16, Json), String>;
+    /// A server-sent event stream (a power bike's public live readings): `on(event, data)` per event and `("", "")`
+    /// per keep-alive; returning false stops it. Err with a code when it couldn't be opened or broke.
+    fn stream(&self, _path: &str, _on: &mut dyn FnMut(&str, &str) -> bool) -> std::result::Result<(), String> {
+        Err("offline".into())
+    }
 }
 
 /// What the app has built in for the backend it talks to (W `lib/health/config.ts`).
@@ -123,6 +128,7 @@ pub(crate) fn backend_error(code: String) -> Error {
         "auth" => (Kind::Denied, "the health service refused the signature"),
         "bad" => (Kind::Invalid, "the health service refused the request"),
         "upstream" => (Kind::Other, "the health service's partner is briefly unavailable"),
+        "not_ready" => (Kind::Conflict, "the device isn't ready yet"),
         _ => (Kind::Other, "the health service gave an unexpected answer"),
     };
     let code: &'static str = match code.as_str() {
@@ -136,6 +142,7 @@ pub(crate) fn backend_error(code: String) -> Error {
         "auth" => "auth",
         "bad" => "bad",
         "upstream" => "upstream",
+        "not_ready" => "not_ready",
         _ => "server",
     };
     Error::new(kind, code, msg.to_string())
@@ -854,6 +861,28 @@ pub static NET_OPS: &[NetOp] = &[
         "fd.catch_up",
         "Fetch ForceDecks results for devices used in the last 7 days",
         crate::lab::fd_catch_up,
+        Empty,
+        crate::lab::FdCaughtUp
+    ),
+    net_op!(
+        "bike.start",
+        "Start a power bike test (not_ready: the bike or the heart rate strap isn't ready)",
+        crate::lab::bike_start,
+        crate::lab::DeviceReq,
+        crate::lab::BikeStarted
+    ),
+    net_op!("bike.stop", "End the power bike test started on this device", crate::lab::bike_stop, crate::lab::DeviceReq, Json),
+    net_op!(
+        "bike.check",
+        "Ask once for the power bike test's state, and store its ride when it is there",
+        crate::lab::bike_check,
+        crate::lab::DeviceReq,
+        crate::lab::BikeChecked
+    ),
+    net_op!(
+        "bike.catch_up",
+        "On opening the app: ask once about each power bike tested in the last 7 days",
+        crate::lab::bike_catch_up,
         Empty,
         crate::lab::FdCaughtUp
     ),

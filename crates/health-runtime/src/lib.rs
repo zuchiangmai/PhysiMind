@@ -7,6 +7,7 @@
 
 pub mod agent;
 pub mod backend;
+pub mod bike;
 pub mod lan;
 pub mod ocr;
 pub mod syshealth;
@@ -142,6 +143,8 @@ pub struct Runtime {
     config: Config,
     backend: Box<dyn Backend>,
     lan: OnceLock<lan::Lan>,
+    /// Power bikes' live streams the app is following
+    bikes: Arc<bike::Bikes>,
     /// Why the profile didn't open at start, for shells that report it (serve exits with it).
     open_error: Mutex<Option<Error>>,
     /// How many times the profile has been locked: the `locked` event carries it, so a shell can tell a lock that
@@ -156,7 +159,18 @@ pub struct Runtime {
 
 /// Polls the app makes on its own: they must not count as the person using it.
 fn background(name: &str) -> bool {
-    matches!(name, "inbox.poll" | "whoop.sync" | "seca.poll" | "fd.check" | "fd.catch_up" | "lab.device")
+    matches!(
+        name,
+        "inbox.poll"
+            | "whoop.sync"
+            | "seca.poll"
+            | "fd.check"
+            | "fd.catch_up"
+            | "lab.device"
+            | "bike.check"
+            | "bike.catch_up"
+            | "bike.live"
+    )
 }
 
 impl Runtime {
@@ -175,6 +189,7 @@ impl Runtime {
             last_owner: Mutex::new(Instant::now()),
             session: Mutex::new(Session::default()),
             lan: OnceLock::new(),
+            bikes: Arc::default(),
             open_error: Mutex::new(None),
             locks: std::sync::atomic::AtomicU64::new(0),
             opening: Mutex::new(None),
@@ -247,6 +262,14 @@ impl Runtime {
             "sync.live" => {
                 let live = self.lan.get().map(|l| l.live.lock().unwrap_or_else(|e| e.into_inner()).clone()).unwrap_or_default();
                 serde_json::to_value(live)?
+            }
+            "bike.live" => {
+                let device = req["device"].as_str().ok_or_else(|| Error::invalid("bad_request", "device is required"))?;
+                if self.platform.offline {
+                    json!({ "connected": false, "state": null, "sample": null })
+                } else {
+                    self.bikes.read(device, || backend::backend(false, &self.config))
+                }
             }
             "sync.answer" => {
                 let (Some(device), Some(allow)) = (req["device"].as_str(), req["allow"].as_bool()) else {
@@ -489,7 +512,7 @@ impl Runtime {
             "inbox.poll" => ["saved", "review"].iter().any(|k| v[*k].as_u64().unwrap_or(0) > 0),
             "link.adopt" | "account.register" | "whoop.complete" => true,
             "seca.poll" => v["state"] == "ready",
-            "fd.check" | "fd.catch_up" => v["taken"].as_u64().unwrap_or(0) > 0,
+            "fd.check" | "fd.catch_up" | "bike.check" | "bike.catch_up" => v["taken"].as_u64().unwrap_or(0) > 0,
             "whoop.sync" => v["written"].as_u64().unwrap_or(0) > 0,
             _ => false,
         };

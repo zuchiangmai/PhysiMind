@@ -17,6 +17,9 @@ impl Backend for Connect {
     fn raw(&self, method: &str, path: &str, headers: &[(&str, &str)], body: &str) -> std::result::Result<(u16, Value), String> {
         self.0.raw(method, path, headers, body)
     }
+    fn stream(&self, path: &str, on: &mut dyn FnMut(&str, &str) -> bool) -> std::result::Result<(), String> {
+        self.0.stream(path, on)
+    }
 }
 
 /// Offline: every request refused before it leaves the device.
