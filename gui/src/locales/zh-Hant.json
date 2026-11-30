@@ -917,5 +917,6 @@
  "No ride data was recorded this time.": "這次沒有記錄到騎行數據。",
  "The bike and the heart rate strap are ready: you can start.": "車和心率帶都準備好了，可以開始。",
  "The device isn't ready yet. Try again shortly.": "設備還沒準備好，請稍後再試。",
- "No test was started on this bike from this device.": "本機沒有在這臺車上開始過檢測。"
+ "No test was started on this bike from this device.": "本機沒有在這臺車上開始過檢測。",
+ "This ride's seconds couldn't be read.": "這次騎行的逐秒數據讀取失敗。"
 }

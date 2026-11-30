@@ -79,9 +79,14 @@ fn kept(s: &State, account: &str) -> LabSelf {
     if s.lab.account.as_deref() == Some(account) { s.lab.clone() } else { LabSelf { account: Some(account.into()), ..Default::default() } }
 }
 
-/// Changes the kept state for `account` (starting it afresh if it was another account's).
+/// Changes the kept state for `account` (starting it afresh if it was another account's). Nothing when the account
+/// changed meanwhile (a link adopted during a request): the new account's state stays as it is.
 fn keep(net: &Net, account: &str, f: &mut dyn FnMut(&mut LabSelf)) -> Result<()> {
     update(net, &mut |s| {
+        let current = crate::account::amk_of(s).ok().flatten().map(|k| Account::of(&k).id);
+        if current.as_deref() != Some(account) {
+            return;
+        }
         let mut l = kept(s, account);
         f(&mut l);
         s.lab = l;
@@ -712,12 +717,14 @@ pub struct BikeChecked {
     pub taken: u32,
     /// Results that could never be read (skipped)
     pub bad: u32,
+    /// A result couldn't be stored yet (it is asked for again)
+    pub stuck: bool,
 }
 
 /// Asks the feed once: the test's state, and takes any new rides into the database.
 pub(crate) fn bike_check(net: &Net, req: DeviceReq) -> Result<BikeChecked> {
     valid_device(&req.device)?;
-    let Some((a, h)) = bike_saved(net, &req.device)? else { return Ok(BikeChecked { session: None, taken: 0, bad: 0 }) };
+    let Some((a, h)) = bike_saved(net, &req.device)? else { return Ok(BikeChecked { session: None, taken: 0, bad: 0, stuck: false }) };
     let (mut taken, mut bad) = (0, 0);
     for _ in 0..MAX_PAGES {
         let cursor = kept(&state(net)?, &a.id).bike.get(&req.device).filter(|e| e.feed == h.feed).map_or(0, |e| e.cursor);
@@ -746,7 +753,7 @@ pub(crate) fn bike_check(net: &Net, req: DeviceReq) -> Result<BikeChecked> {
             }
         })?;
         if stuck || b["more"] != true {
-            return Ok(BikeChecked { session: Some(session), taken, bad });
+            return Ok(BikeChecked { session: Some(session), taken, bad, stuck });
         }
     }
     Err(server())

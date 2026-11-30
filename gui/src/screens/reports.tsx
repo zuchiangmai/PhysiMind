@@ -273,7 +273,7 @@ function RideCurve({ title, unit, pts, from, to }: { title: string; unit: string
 
 function RideCurves({ ride }: { ride: BikeRide }) {
   const [s, err] = useOp(() => op<BikeSeries>("labs.bike_series", { device: ride.device, start_ms: ride.start_ms }), [ride.device, ride.start_ms]);
-  if (err) return <p className="text-[13px] text-black/55 dark:text-white/55">{err}</p>;
+  if (err) return <p className="text-[13px] text-black/55 dark:text-white/55">{t("This ride's seconds couldn't be read.")}</p>;
   if (!s) return <Loading />;
   const at = { from: ride.start_ms, to: ride.end_ms };
   return (

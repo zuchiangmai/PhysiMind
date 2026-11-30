@@ -154,7 +154,7 @@ export const HOME_GROUPS: { key: string; label: string; sensitive: boolean }[] =
 ];
 /** A ride's length: "42:05", or "1:02:05" from an hour */
 export function clock(ms: number): string {
-  const s = Math.max(0, Math.round(ms / 1000));
+  const s = Math.max(0, Math.floor(ms / 1000));
   const h = Math.floor(s / 3600);
   const mm = String(Math.floor(s / 60) % 60);
   const ss = String(s % 60).padStart(2, "0");

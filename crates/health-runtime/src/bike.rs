@@ -72,7 +72,11 @@ impl Bikes {
                 let l = Arc::new(Mutex::new(Live { asked: Some(Instant::now()), ..Live::default() }));
                 all.insert(device.to_string(), l.clone());
                 let (me, d, backend, held) = (self.clone(), device.to_string(), make(), l.clone());
-                std::thread::Builder::new().name("health-bike-live".into()).spawn(move || me.follow(&d, backend.as_ref(), &held)).ok();
+                let spawned =
+                    std::thread::Builder::new().name("health-bike-live".into()).spawn(move || me.follow(&d, backend.as_ref(), &held));
+                if spawned.is_err() {
+                    all.remove(device);
+                }
                 l
             }
         };

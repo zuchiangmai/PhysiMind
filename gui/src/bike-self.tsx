@@ -21,7 +21,10 @@ type BikeState = { state: "available" | "in_use" | "unavailable"; detail: string
 type BikeSample = { at: number; power: number | null; cadence: number | null; speed: number | null; distance: number | null; hr: number | null };
 type Live = { connected: boolean; state: BikeState | null; sample: BikeSample | null };
 type Session = { id: string; state: "open" | "closed"; from: number; to: number | null; reason: string | null; result: "pending" | "ready" | "empty" | null };
-type Checked = { session: Session | null; taken: number; bad: number };
+type Checked = { session: Session | null; taken: number; bad: number; stuck: boolean };
+
+/** The test as the page treats it: a ride the feed has but that couldn't be stored yet is still being put together */
+const sessionOf = (r: Checked): Session | null => (r.session && r.stuck && r.session.result === "ready" ? { ...r.session, result: "pending" } : r.session);
 type Readiness = "ready" | "no_hr" | "no_bike" | "down" | "waiting";
 
 export function readinessOf(state: BikeState | null, sample: BikeSample | null): Readiness {
@@ -147,19 +150,25 @@ export function BikeSelf({ device, name, errText }: { device: string; name: stri
 
   const onChecked = useCallback((r: Checked) => {
     if (!alive.current) return;
-    setMine(r.session);
+    setMine(sessionOf(r));
   }, []);
 
   // the test this device last started on the bike, if any (a failure here is quiet, as on the web: the page still
   // offers a new test)
   useEffect(() => {
+    let stop = false;
     op<Checked>("bike.check", { device }).then(
       (r) => {
+        if (stop) return;
         onChecked(r);
-        if (r.session && following(r.session)) setWatch((n) => n + 1);
+        const s = sessionOf(r);
+        if (s && following(s)) setWatch((n) => n + 1);
       },
       () => {},
-    ).finally(() => alive.current && setLoaded(true));
+    ).finally(() => !stop && alive.current && setLoaded(true));
+    return () => {
+      stop = true;
+    };
   }, [device, onChecked]);
 
   // follow the test: every 3 s while it moves, backing off after errors; while this page is on top and visible
@@ -178,7 +187,8 @@ export function BikeSelf({ device, name, errText }: { device: string; name: stri
         if (stop) return;
         errors = 0;
         onChecked(r);
-        if (r.session && following(r.session)) timer = setTimeout(() => void tick(), POLL_MS);
+        const s = sessionOf(r);
+        if (s && following(s)) timer = setTimeout(() => void tick(), POLL_MS);
       } catch {
         if (stop) return;
         timer = setTimeout(() => void tick(), BACKOFF_MS[Math.min(errors++, BACKOFF_MS.length - 1)]);
