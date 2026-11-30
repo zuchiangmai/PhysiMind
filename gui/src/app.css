@@ -18,6 +18,23 @@
   body {
     overflow-wrap: anywhere;
   }
+  /* A touch screen is an app, not a page: a long press anywhere (a section title, a value) started a selection
+     whose handles then ran across cards and rows, and iOS's callout menu came up. Konsta marks only its controls
+     `select-none`, so nothing here is selectable by default; what is meant to be typed or copied opts back in:
+     fields, `pre` and `code` (prompts, licences, addresses), and `select-text` / `select-all` on codes. A computer
+     keeps the browser's selection (copying a value with a mouse is a habit there). */
+  @media (pointer: coarse) {
+    body {
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+    :is(input, textarea, [contenteditable="true"], pre, code) {
+      -webkit-user-select: text;
+      user-select: text;
+      -webkit-touch-callout: default;
+    }
+  }
   /* iOS gives a date or time field its native control's minimum width (169px for a date and time), wider than
      `w-full` on a phone: the page then overflows and the whole screen drags sideways. Without the native look the
      field takes the width it is given (it still opens the system's picker); the value stays at the start, as the

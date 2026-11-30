@@ -488,7 +488,7 @@ function WhoopConnect() {
           <div className="flex flex-col gap-2">
             <p className="text-[13px] text-black/55 dark:text-white/55">{t("Add this redirect URL to the app:")}</p>
             <div className="flex items-center gap-3 rounded-xl bg-black/5 px-3 py-2 dark:bg-white/10">
-              <span className="min-w-0 flex-1 font-mono text-[13px] break-all">{redirect}</span>
+              <span className="select-text min-w-0 flex-1 font-mono text-[13px] break-all">{redirect}</span>
               <Copy text={redirect} label={t("Copy")} small />
             </div>
           </div>

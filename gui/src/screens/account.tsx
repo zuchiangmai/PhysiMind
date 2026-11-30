@@ -670,7 +670,7 @@ function SyncPage() {
                   {p.state === "ended" && p.code && (
                     <details className="text-[13px] text-black/55 dark:text-white/55">
                       <summary className="select-none cursor-pointer py-1.5">{t("Details")}</summary>
-                      <span className="font-mono text-[13px] break-all">{p.code}</span>
+                      <span className="select-text font-mono text-[13px] break-all">{p.code}</span>
                     </details>
                   )}
                 </span>
