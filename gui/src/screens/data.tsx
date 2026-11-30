@@ -72,7 +72,8 @@ export function DataSources({
   if (sheet === "manual") return <Enter done={done} />;
   if (sheet === "results") return <LabResults go={go} />;
   // the phone's own store: Health Connect on Android; on an iPhone, Apple Health connected above its export's import
-  if (sheet === "health")
+  // an Android phone has no Apple Health: its own store stands in, also for an address that names Apple Health
+  if (sheet === "health" || (sheet === "apple" && isAndroid))
     return (
       <Screen title="Health Connect">
         <SystemHealthCard />
@@ -102,7 +103,7 @@ export function DataSources({
       </Group>
       <Group>
         <Row color="#e53935" icon={<GroupIcon k="cardio" />} label="WHOOP" sub={whoopValue ?? t("Syncs every hour while PhysiMind is open")} onClick={() => setSheet("whoop")} />
-        <Row color="#f4511e" icon={<GroupIcon k="activity" />} label={t("Apple Health")} sub={lastOf("apple_health") ?? t("Export from your iPhone")} onClick={() => setSheet("apple")} />
+        {!isAndroid && <Row color="#f4511e" icon={<GroupIcon k="activity" />} label={t("Apple Health")} sub={lastOf("apple_health") ?? t("Export from your iPhone")} onClick={() => setSheet("apple")} />}
         {isAndroid && <Row color="#1e88e5" icon={<GroupIcon k="activity" />} label="Health Connect" sub={lastOf("health_connect") ?? t("This phone's health data")} onClick={() => setSheet("health")} />}
         <Row color="#00897b" icon={<GroupIcon k="lab" />} label={t("Lab report")} sub={lastOf("ocr") ?? t("A photo or a PDF")} onClick={() => setSheet("report")} />
         <Row color="#3949ab" icon={<Icon k="inbox" />} label={t("Lab results")} sub={t("Sent to you by labs and service desks")} onClick={() => setSheet("results")} />

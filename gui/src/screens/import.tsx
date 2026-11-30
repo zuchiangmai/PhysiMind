@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { chooseImportFile, FILE_TYPES, installOcr, isDesktop, isMobile, ocrComponent, type OcrProgress, onOcrProgress, op, stageFile, unstageFile, isIos } from "../api";
+import { chooseImportFile, FILE_TYPES, installOcr, isDesktop, isMobile, ocrComponent, type OcrProgress, onOcrProgress, op, stageFile, unstageFile, isAndroid, isIos } from "../api";
 import { fileName, type ImportKind, importKind, KIND_LABEL } from "../format";
 import { t, tk } from "../i18n";
 import { usePage } from "../page";
@@ -129,6 +129,8 @@ const IMPORT_LEDE: Record<string, string> = {
   report: tk("A photo (JPEG, PNG) or a PDF."),
   restore: tk("A PhysiMind backup (.zuhealth) from this app or the web version."),
   file: tk("A photo or PDF of a lab report, an Apple Health export, a PhysiMind backup (.zuhealth) or WHOOP data. Importing the same file again updates it; nothing is doubled."),
+  // an Android phone has no Apple Health
+  fileAndroid: tk("A photo or PDF of a lab report, a PhysiMind backup (.zuhealth) or WHOOP data. Importing the same file again updates it; nothing is doubled."),
 };
 
 export function Import({
@@ -264,7 +266,7 @@ export function Import({
   return (
     <section className="[&_h3]:mt-6">
       {part ? <h3 className="mt-6 mb-1.5 text-[17px] font-semibold">{title}</h3> : <Heading>{title ?? t("Import a file")}</Heading>}
-      <p className={`${hint === "restore" ? "mb-2" : "mb-5"} max-w-prose text-[15px] text-black/55 dark:text-white/55`}>{t(IMPORT_LEDE[hint] ?? IMPORT_LEDE.file!)}</p>
+      <p className={`${hint === "restore" ? "mb-2" : "mb-5"} max-w-prose text-[15px] text-black/55 dark:text-white/55`}>{t(IMPORT_LEDE[hint] ?? (isAndroid ? IMPORT_LEDE.fileAndroid! : IMPORT_LEDE.file!))}</p>
       {hint === "restore" && (
         <p className="mb-5 text-[13px] text-black/55 dark:text-white/55">
           {t("Web version")} <WebLink url={WEB_VERSION} />
@@ -272,7 +274,13 @@ export function Import({
       )}
       <FilePick path={file} onPath={onFile} kind={hint === "report" || hint === "apple" || hint === "restore" ? hint : "file"} />
       {file && !kind && (
-        <Problem text={t("PhysiMind can't read this kind of file. Choose a lab report photo or PDF, a .zip from Apple Health, a .zuhealth backup, or a WHOOP .json file.")} />
+        <Problem
+          text={
+            isAndroid
+              ? t("PhysiMind can't read this kind of file. Choose a lab report photo or PDF, a .zuhealth backup, or a WHOOP .json file.")
+              : t("PhysiMind can't read this kind of file. Choose a lab report photo or PDF, a .zip from Apple Health, a .zuhealth backup, or a WHOOP .json file.")
+          }
+        />
       )}
       {file && kind === "report" && (
         <div aria-busy={step === "download" || step === "read"}>

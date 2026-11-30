@@ -116,7 +116,10 @@ export function More({ go, status }: { go: (p: Page, want?: string) => void; sta
       <Group title={t("Data sources")}>
         {row("#1e88e5", <Icon k="data" />, t("Manage data"), "data", "manage", status ? t("{{obs}} entries from {{count}} sources", { obs: status.observations.toLocaleString(), count: status.sources }) : undefined)}
         {row("#e53935", <GroupIcon k="cardio" />, "WHOOP", "data", "whoop", whoopText)}
-        {row("#f4511e", <GroupIcon k="activity" />, t("Apple Health"), "data", "apple", lastOf("apple_health"))}
+        {/* the phone's own store: Health Connect on Android (no Apple Health there); Apple Health elsewhere */}
+        {isAndroid
+          ? row("#1e88e5", <GroupIcon k="activity" />, "Health Connect", "data", "health", lastOf("health_connect"))
+          : row("#f4511e", <GroupIcon k="activity" />, t("Apple Health"), "data", "apple", lastOf("apple_health"))}
         {row("#00897b", <GroupIcon k="lab" />, t("Lab report"), "data", "report", lastOf("ocr"))}
         {row("#3949ab", <Icon k="inbox" />, t("Lab results"), "data", "results", t("Sent to you by labs and service desks"))}
         {row("#43a047", <GroupIcon k="infectious" />, t("Lab self-service"), "data", "lab", t("A code for a lab device"))}

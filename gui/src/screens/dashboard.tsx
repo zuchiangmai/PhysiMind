@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { type Day, type FdSession, isDesktop, isMobile, type Measurement, op, type Point, type Source } from "../api";
+import { type Day, type FdSession, isAndroid, isDesktop, isMobile, type Measurement, op, type Point, type Source } from "../api";
 import { Spark } from "../charts";
 import { ago, asDuration, day, dayMs, GROUPS, HOME_GROUPS, num, shortDate, shown, unitLabel, when } from "../format";
 import { t } from "../i18n";
@@ -178,7 +178,11 @@ function Start({ start }: { start: (p: Page, want: string) => void }) {
         </div>
         <Group aria-labelledby="h-start">
           <Row icon={<GroupIcon k="lab" />} label={t("Lab report")} sub={t("A photo or a PDF")} onClick={() => start("data", "report")} />
-          <Row icon={<GroupIcon k="activity" />} label={t("Apple Health")} sub={t("Export from your iPhone")} onClick={() => start("data", "apple")} />
+          {isAndroid ? (
+            <Row icon={<GroupIcon k="activity" />} label="Health Connect" sub={t("This phone's health data")} onClick={() => start("data", "health")} />
+          ) : (
+            <Row icon={<GroupIcon k="activity" />} label={t("Apple Health")} sub={t("Export from your iPhone")} onClick={() => start("data", "apple")} />
+          )}
           <Row icon={<Icon k="backup" />} label={t("Restore a backup")} sub={t("A .zuhealth file")} onClick={() => start("data", "restore")} />
           <Row icon={<GroupIcon k="body" />} label={t("Enter by hand")} sub={t("Write down a reading")} onClick={() => start("data", "manual")} />
           <Row icon={<Icon k="link" />} label={t("Connect another device")} onClick={() => start("account", "connect")} />

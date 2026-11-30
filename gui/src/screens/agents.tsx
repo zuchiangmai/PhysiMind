@@ -14,6 +14,7 @@ import {
   type Grant,
   inBackground,
   isDesktop,
+  isAndroid,
   isMobile,
   onAgent,
   op,
@@ -599,7 +600,7 @@ function PhoneAgents() {
           </Group>
           <Group>
             <SwitchRow
-              label={t("Apple Health and Health Connect")}
+              label={isAndroid ? "Health Connect" : t("Apple Health")}
               sub={t("Data from your phone's health app, such as steps, heart rate and sleep, and results worked out from it. Turn on only if you want this app to have it.")}
               on={systemHealth}
               set={setSystemHealth}

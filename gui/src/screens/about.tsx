@@ -70,7 +70,9 @@ function Privacy() {
         isMobile
           ? t("AI apps on the same Wi-Fi can read your health data only while you open Agent access (an hour at most), only what you chose there, and never change it. Every read is recorded there.")
           : t("AI assistants (MCP) read your health data only within the access you grant in Agent access, and every read is recorded there."),
-        t("Data from Apple Health or Health Connect, and results worked out from it, are kept from AI assistants unless you allow it for them."),
+        isMobile
+          ? t("Data from {{store}}, and results worked out from it, are kept from AI assistants unless you allow it for them.", { store: isAndroid ? "Health Connect" : t("Apple Health") })
+          : t("Data from Apple Health or Health Connect, and results worked out from it, are kept from AI assistants unless you allow it for them."),
         isAndroid
           ? t("Nothing else is sent anywhere. Check for updates asks GitHub for the latest version only when you tap it, and sends nothing about you.")
           : t("Nothing else is sent anywhere."),
