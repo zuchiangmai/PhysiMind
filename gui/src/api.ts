@@ -411,6 +411,22 @@ export interface Measurement {
   device: string;
   values: Record<string, number | string | null>;
 }
+/** One ride on a power bike (labs.bike): its span, the summary values at its start, normalized power */
+export interface BikeRide {
+  device: string;
+  start_ms: number;
+  end_ms: number;
+  tz_min: number;
+  values: Record<string, number | string | null>;
+  /** W; null under 30 seconds of power */
+  np: number | null;
+}
+/** One ride's values a second (labs.bike_series): [start_ms, value], oldest first */
+export interface BikeSeries {
+  power: [number, number][];
+  cadence: [number, number][];
+  hr: [number, number][];
+}
 /** One time on the VALD ForceDecks plates: its jumps, oldest first, and the best one */
 export interface FdSession {
   device: string;

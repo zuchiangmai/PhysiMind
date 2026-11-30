@@ -992,3 +992,14 @@ x:fd/cmj/countermovement_depth	Countermovement Depth	cm	instant	activity
 x:fd/cmj/concentric_peak_velocity	Concentric Peak Velocity	m/s	instant	activity
 x:fd/cmj/eccentric_braking_rfd	Eccentric Braking RFD	N/s	instant	activity
 x:fd/cmj/body_mass	Bodyweight in Kilograms	kg	instant	activity
+x:bike/session	Ride		interval	activity
+x:bike/distance	Ride Distance	m	cumulative	activity
+x:bike/work	Ride Work	kJ	cumulative	activity
+x:bike/power_avg	Ride Average Power	W	instant	activity
+x:bike/power_max	Ride Max Power	W	instant	activity
+x:bike/cadence_avg	Ride Average Cadence	/min	instant	activity
+x:bike/hr_avg	Ride Average Heart Rate	/min	instant	activity
+x:bike/hr_max	Ride Max Heart Rate	/min	instant	activity
+x:bike/power_1s	Ride Power	W	instant	activity
+x:bike/cadence_1s	Ride Cadence	/min	instant	activity
+x:bike/hr_1s	Ride Heart Rate	/min	instant	activity

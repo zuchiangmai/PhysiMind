@@ -48,6 +48,8 @@ plugins/tauri-plugin-health-platform   native services for mobile (now: root key
   - VALD ForceDecks: a profile per device (the device's screen shows `<timestamp> <label>`, the person picks that
     name), start a lease, test on the device, results read from the feed (every 3 s while something moves);
   - other lab devices: the 6-digit code (`self.code`), the result through the inbox.
+  - power bike (KICKR): rides are made on the web; a phone shows the rides that sync to it (the dashboard's card
+    with normalized power, `#/report/bike` with each ride's curves). Scanning the bike isn't offered here yet.
   Results are sealed to the account's inbox key and stored as lab results; the state kept between visits is in the
   vault (`LabSelf`), per device, never synced. On opening, ForceDecks results of the last 7 days and a waiting seca
   measurement are fetched. Device photos are bundled (`gui/src/devices`).
@@ -149,12 +151,13 @@ after regenerating `gen/apple`, put those lines back and run `xcodegen generate`
   choice sheet takes one history step; files chosen on Data sources and Restore don't come back.
 - Recognition: the worker's output is byte-identical before and after drawing PDF pages one at a time (the old
   repo's cbc.pdf, cbc.png, chem-1.png).
-- The shared merge cases (24, from the web version) pass through the old repo's harness, run temporarily.
+- The shared merge cases (from the web version, plus the power bike's) and the shared result files run in this repo
+  (`merge_fixtures.rs`, `ingest_fixtures.rs`).
 - `clippy` for the desktop and the iOS target.
 
 Never exercised yet: on a phone after the runtime move (Android blocked by a running `tauri android dev`); seca
 register / start / result and every ForceDecks step after the lookup (they act on real lab devices); scanning, camera
-capture and the share sheet; LAN sync after the move; OCR on a phone; Android network ops with the bundled roots.
+capture and the share sheet; LAN sync after the move; the power bike's card and report on a phone; OCR on a phone; Android network ops with the bundled roots.
 
 WHOOP on a phone (D14): the shell's `whoop_sign_in` opens WHOOP's page; the sign-in returns to
 `https://zuchiangmai.com/health/whoop/app` (register it in the WHOOP developer app; not `/health/whoop`, which is the

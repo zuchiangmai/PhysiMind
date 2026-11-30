@@ -1,12 +1,12 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { type Day, type FdSession, isAndroid, isDesktop, isMobile, type Measurement, op, type Point, type Source } from "../api";
+import { type BikeRide, type Day, type FdSession, isAndroid, isDesktop, isMobile, type Measurement, op, type Point, type Source } from "../api";
 import { Spark } from "../charts";
-import { ago, asDuration, day, dayMs, GROUPS, HOME_GROUPS, num, shortDate, shown, unitLabel, when } from "../format";
+import { ago, asDuration, clock, day, dayMs, GROUPS, HOME_GROUPS, num, shortDate, shown, unitLabel, when } from "../format";
 import { t } from "../i18n";
 import { KEY, nameOf } from "../names";
 import { go as nav } from "../router";
-import { Btn, C, Callout, DAY, fdBest, fdStart, figure, fixed, Flag, Group, GroupIcon, Heading, Icon, IconDot, Loading, MOD, type Page, Problem, Row, Screen, SearchPill, sourceLabel, TINT, toPts, useOp } from "../ui";
-import { FdReport, SecaReport } from "./reports";
+import { bikeOnlyInReport, Btn, C, Callout, DAY, fdBest, fdStart, figure, fixed, Flag, Group, GroupIcon, Heading, Icon, IconDot, Loading, MOD, type Page, Problem, Row, Screen, SearchPill, sourceLabel, TINT, toPts, useOp } from "../ui";
+import { BikeReport, FdReport, SecaReport } from "./reports";
 import { ScanButton } from "./scan";
 import { usePage } from "../page";
 
@@ -210,7 +210,7 @@ export function Readings({
   err?: string;
   open: (code: string) => void;
   go: (p: Page) => void;
-  /** The lab report open (#/report/seca, #/report/forcedecks). */
+  /** The lab report open (#/report/seca, #/report/forcedecks, #/report/bike). */
   want?: string;
   reviews: number;
   find: boolean;
@@ -225,6 +225,7 @@ export function Readings({
   const [fd] = useOp(() => op<FdSession[]>("labs.forcedecks"), []);
 
   const [scans] = useOp(() => op<Measurement[]>("labs.body_scans"), []);
+  const [rides] = useOp(() => op<BikeRide[]>("labs.bike"), []);
 
   const [q, setQ] = useState("");
   useEffect(() => {
@@ -259,25 +260,28 @@ export function Readings({
   }, [latest, onSection, page]);
   if (err) return <Problem text={err} />;
   if (!latest) return <Loading label={t("Loading your readings…")} />;
-  // the lab devices' reports, each a screen of its own (#/report/seca, #/report/forcedecks)
+  // the lab devices' reports, each a screen of its own (#/report/seca, #/report/forcedecks, #/report/bike)
   if (want === "seca") return <Screen title={t("Body composition")}>{scans ? <SecaReport scans={scans} /> : <Loading />}</Screen>;
   if (want === "forcedecks")
     return <Screen title={t("VALD ForceDecks tests")}>{fd ? <FdReport sessions={fd} names={Object.fromEntries(latest.map((p) => [p.metric, p.name]))} /> : <Loading />}</Screen>;
+  if (want === "bike") return <Screen title={t("Power bike rides")}>{rides ? <BikeReport rides={rides} /> : <Loading />}</Screen>;
   if (!latest.length) return <Start start={start} />;
   const needle = q.trim().toLowerCase();
   const match = (p: Point) => !needle || nameOf(p.metric, p.name).toLowerCase().includes(needle) || p.name.toLowerCase().includes(needle);
   // the latest time on the VALD ForceDecks plates shows its best jump, not its last one (the web's withBestJump)
   const fdLatest = fd?.[0];
   // values a seca measurement gave are in its report, not loose on the body card (weight, height, BMI stay)
-  const unscanned = scans?.length ? withoutScans(latest, scans, sources ?? []) : latest;
+  // a ride's curve and span are its report's, not a reading of their own
+  const listed = latest.filter((p) => !bikeOnlyInReport(p.metric));
+  const unscanned = scans?.length ? withoutScans(listed, scans, sources ?? []) : listed;
   const rowsOf = fdLatest ? withBestJump(unscanned, fdLatest, sources ?? []) : unscanned;
   // a body composition measurement keeps the body card even when it holds nothing else (as the web's home)
-  const withReport = (key: string) => (key === "body" && !!scans?.length && !needle) || (key === "force" && !!fdLatest && !needle);
+  const withReport = (key: string) => (key === "body" && !!scans?.length && !needle) || (key === "force" && !!fdLatest && !needle) || (key === "bike" && !!rides?.length && !needle);
   const groups = HOME_GROUPS.map((g) => ({ g, rows: rowsOf.filter((p) => p.category === g.key && match(p)) })).filter(
     (x) => x.rows.length || withReport(x.g.key),
   );
   const newest = Math.max(...latest.map((p) => p.start_ms));
-  const labs = !needle && (!!scans?.[0] || !!fdLatest);
+  const labs = !needle && (!!scans?.[0] || !!fdLatest || !!rides?.[0]);
   return (
     <section className="mx-auto w-full max-w-5xl">
       <Heading space="mb-0.5">{t("Dashboard")}</Heading>
@@ -311,6 +315,7 @@ export function Readings({
         <Group title={t("Latest tests")}>
           {scans?.[0] && <SecaLabCard scan={scans[0]} open={() => nav("report/seca")} />}
           {fdLatest && <FdCard session={fdLatest} open={() => nav("report/forcedecks")} />}
+          {rides?.[0] && <BikeCard ride={rides[0]} open={() => nav("report/bike")} />}
         </Group>
       )}
       {!groups.length && <p className="text-black/55 dark:text-white/55">{t("No measure matches “{{q}}”.", { q })}</p>}
@@ -352,6 +357,25 @@ function FdCard({ session, open }: { session: FdSession; open: () => void }) {
         [t("Jump height"), v("x:fd/cmj/jump_height_imp_mom", 1), "cm"],
         ["RSI", v("x:fd/cmj/rsi_modified", 2), ""],
         [t("Peak power"), v("x:fd/cmj/peak_power_bm", 1), "W/kg"],
+      ]}
+      open={open}
+    />
+  );
+}
+
+/** The latest power bike ride as the dashboard's card: average power, normalized power, average heart rate. */
+function BikeCard({ ride, open }: { ride: BikeRide; open: () => void }) {
+  const v = (x: number | null) => (x === null ? "–" : num(x));
+  return (
+    <LabCard
+      color={TINT.bike!}
+      icon={<GroupIcon k="bike" />}
+      title={t("Power bike ride")}
+      text={`${shortDate(ride.start_ms)} · ${clock(ride.end_ms - ride.start_ms)}`}
+      stats={[
+        [t("Average power"), v(figure(ride, "x:bike/power_avg")), "W"],
+        [t("Normalized power"), v(ride.np), "W"],
+        [t("Average heart rate"), v(figure(ride, "x:bike/hr_avg")), "/min"],
       ]}
       open={open}
     />

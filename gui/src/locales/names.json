@@ -1,5 +1,5 @@
 {
- "about": "From the web code (pre-pol ff62d01a) by scripts/gen-names-i18n.ts; do not edit",
+ "about": "From the web code (pre-pol 3ee60da7) by scripts/gen-names-i18n.ts; do not edit",
  "names": {
   "x:hrv_rmssd": {
    "zh-Hans": "心率变异性（RMSSD）",
@@ -516,6 +516,50 @@
   "x:fd/cmj/body_mass": {
    "zh-Hans": "VALD ForceDecks 测得体重",
    "zh-Hant": "VALD ForceDecks 測得體重"
+  },
+  "x:bike/session": {
+   "zh-Hans": "骑行",
+   "zh-Hant": "騎行"
+  },
+  "x:bike/distance": {
+   "zh-Hans": "骑行距离",
+   "zh-Hant": "騎行距離"
+  },
+  "x:bike/work": {
+   "zh-Hans": "骑行做功",
+   "zh-Hant": "騎行做功"
+  },
+  "x:bike/power_avg": {
+   "zh-Hans": "骑行平均功率",
+   "zh-Hant": "騎行平均功率"
+  },
+  "x:bike/power_max": {
+   "zh-Hans": "骑行最大功率",
+   "zh-Hant": "騎行最大功率"
+  },
+  "x:bike/cadence_avg": {
+   "zh-Hans": "骑行平均踏频",
+   "zh-Hant": "騎行平均踏頻"
+  },
+  "x:bike/hr_avg": {
+   "zh-Hans": "骑行平均心率",
+   "zh-Hant": "騎行平均心率"
+  },
+  "x:bike/hr_max": {
+   "zh-Hans": "骑行最高心率",
+   "zh-Hant": "騎行最高心率"
+  },
+  "x:bike/power_1s": {
+   "zh-Hans": "骑行逐秒功率",
+   "zh-Hant": "騎行逐秒功率"
+  },
+  "x:bike/cadence_1s": {
+   "zh-Hans": "骑行逐秒踏频",
+   "zh-Hant": "騎行逐秒踏頻"
+  },
+  "x:bike/hr_1s": {
+   "zh-Hans": "骑行逐秒心率",
+   "zh-Hant": "騎行逐秒心率"
   },
   "weakly positive": {
    "zh-Hans": "弱阳性",

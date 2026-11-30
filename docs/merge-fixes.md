@@ -426,6 +426,12 @@ or reads them by path, as with the web fixtures today.
   - R6: the same file under two uids, in both arrival orders, then erase the owner.
   - R7: edit then remove on one side.
   - R8: metric ids differing between the two databases.
+  - Power bike (code table v1): a ride on one side only; the same ride on both; two rides, one on each; a
+    correction of a ride's average power on one side; a side whose catalog has no `x:bike/` measures yet.
+- A side's `absent_metrics` lists catalog measures it doesn't have (an older version's catalog): they are removed
+  before the side is built, and come with the other side's rows by code.
+- Files changed or written on the web (`01`, `23`, `24`) are copied here unchanged; the web keeps the list in its
+  copy's README.
 
 ## 10. Agreement log
 

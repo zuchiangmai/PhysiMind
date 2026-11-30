@@ -55,6 +55,8 @@ pub static OPS: &[OpDef] = &[
     op!("obs.query", "Points of one metric in a time range (UTC ms, [from, to))", write: false, delegate: Read, manual_tx: false, obs_query, ObsQuery, Vec<Point>),
     op!("labs.forcedecks", "ForceDecks jumps grouped into times on the plates, newest first, each with its best jump", write: false, delegate: Never, manual_tx: false, labs_forcedecks, Empty, Vec<health_core::labs::FdSession>),
     op!("labs.body_scans", "seca body composition measurements, newest first", write: false, delegate: Never, manual_tx: false, labs_body_scans, Empty, Vec<health_core::labs::Measurement>),
+    op!("labs.bike", "Power bike rides, newest first, each with its summary and normalized power", write: false, delegate: Never, manual_tx: false, labs_bike, Empty, Vec<health_core::labs::BikeRide>),
+    op!("labs.bike_series", "One power bike ride's power, cadence and heart rate a second", write: false, delegate: Never, manual_tx: false, labs_bike_series, BikeRideReq, health_core::labs::BikeSeries),
     op!("obs.latest", "Newest point per metric", write: false, delegate: Read, manual_tx: false, obs_latest, Latest, Vec<Point>),
     op!("daily.query", "Daily summaries of one metric (one elected source per day)", write: false, delegate: Read, manual_tx: false, daily_query, DailyQuery, Vec<Day>),
     op!("daily.rebuild", "Rebuild every daily summary", write: true, delegate: Never, manual_tx: false, daily_rebuild, Empty, Done),
@@ -938,4 +940,20 @@ fn labs_forcedecks(ctx: &mut Ctx, _: Empty) -> Result<Vec<health_core::labs::FdS
 
 fn labs_body_scans(ctx: &mut Ctx, _: Empty) -> Result<Vec<health_core::labs::Measurement>> {
     health_core::labs::body_scans(ctx.db())
+}
+
+/// A ride by its bike and start (as `labs.bike` lists it)
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BikeRideReq {
+    pub device: String,
+    pub start_ms: i64,
+}
+
+fn labs_bike(ctx: &mut Ctx, _: Empty) -> Result<Vec<health_core::labs::BikeRide>> {
+    health_core::labs::bike_rides(ctx.db())
+}
+
+fn labs_bike_series(ctx: &mut Ctx, r: BikeRideReq) -> Result<health_core::labs::BikeSeries> {
+    health_core::labs::bike_series(ctx.db(), &r.device, r.start_ms)
 }

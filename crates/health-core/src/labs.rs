@@ -6,6 +6,9 @@
 //!   jump has the highest key figure (CMJ: jump height by impulse-momentum), the earlier one on a tie, the last
 //!   jump when none has it.
 //!
+//! - Power bike (KICKR, code table v1): one ride = a lab source's `x:bike/session` span; its summary values sit at the
+//!   span's start, its one-a-second values (`x:bike/*_1s`) within the span.
+//!
 //! Reads go through `v_observation`, so corrections apply. Owner only (the UI's report pages).
 
 use crate::db::Db;
@@ -27,7 +30,18 @@ pub fn key_of(test: &str) -> Option<&'static str> {
 
 /// Where the home page shows a measure (the web's model.ts category): ForceDecks has its own card.
 pub fn category_of(code: &str) -> &'static str {
-    if code.starts_with("x:fd/") { "force" } else { crate::catalog::group_of(code) }
+    if code.starts_with("x:fd/") {
+        "force"
+    } else if code.starts_with("x:bike/") {
+        "bike"
+    } else {
+        crate::catalog::group_of(code)
+    }
+}
+
+/// A power bike's one-a-second measure (its ride's curve), not a figure of its own
+pub fn is_bike_series(code: &str) -> bool {
+    code.starts_with("x:bike/") && code.ends_with("_1s")
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, schemars::JsonSchema)]
@@ -150,6 +164,127 @@ pub fn fd_sessions(c: &Db) -> Result<Vec<FdSession>> {
     Ok(sessions_of(fd_trials(c)?, GAP_MS))
 }
 
+/// The power bike's ride sessions: the span, and every reading in it, are a lab source's.
+const SESSION: &str = "x:bike/session";
+/// Normalized power's rolling window (seconds, one sample each)
+const NP_WINDOW: usize = 30;
+
+#[derive(Debug, Clone, Serialize, PartialEq, schemars::JsonSchema)]
+pub struct BikeRide {
+    /// The bike (its source's external id)
+    pub device: String,
+    pub start_ms: i64,
+    pub end_ms: i64,
+    pub tz_min: i64,
+    /// The summary codes at the start (`x:bike/power_avg`, …) → value
+    pub values: BTreeMap<String, Value>,
+    /// Normalized power (W), from the ride's power a second; none under 30 seconds of it
+    pub np: Option<f64>,
+}
+
+/// Normalized power: the fourth root of the mean fourth power of the 30-second rolling average, the window ending at
+/// each sample from the 30th on (samples in time order, one a second). None with fewer than 30 samples.
+pub fn normalized_power(power: &[f64]) -> Option<f64> {
+    if power.len() < NP_WINDOW {
+        return None;
+    }
+    let mut sum: f64 = power[..NP_WINDOW].iter().sum();
+    let mut acc = (sum / NP_WINDOW as f64).powi(4);
+    for i in NP_WINDOW..power.len() {
+        sum += power[i] - power[i - NP_WINDOW];
+        acc += (sum / NP_WINDOW as f64).powi(4);
+    }
+    Some((acc / (power.len() - NP_WINDOW + 1) as f64).powf(0.25))
+}
+
+fn number(v: &Value) -> Option<f64> {
+    match v {
+        Value::Int(i) => Some(*i as f64),
+        Value::Real(r) if r.is_finite() => Some(*r),
+        _ => None,
+    }
+}
+
+/// One measure of a ride, a second at a time: (start_ms, value), oldest first.
+fn series_of(c: &Db, source: i64, code: &str, from: i64, to: i64) -> Result<Vec<(i64, f64)>> {
+    let mut st = c.prepare_cached(
+        "SELECT o.start_ms, o.value FROM v_observation o
+          WHERE o.source_id = ?1 AND o.metric_id = (SELECT id FROM metric WHERE code = ?2) AND o.start_ms BETWEEN ?3 AND ?4
+          ORDER BY o.start_ms",
+    )?;
+    let rows = st.query_map(rusqlite::params![source, code, from, to], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Value>(1)?)))?;
+    let mut out = Vec::new();
+    for r in rows {
+        let (t, v) = r?;
+        if let Some(x) = number(&v) {
+            out.push((t, x));
+        }
+    }
+    Ok(out)
+}
+
+/// A ride's span on its bike
+struct Session {
+    source: i64,
+    device: String,
+    start_ms: i64,
+    end_ms: i64,
+    tz_min: i64,
+}
+
+/// The rides' sessions, newest first.
+fn sessions(c: &Db) -> Result<Vec<Session>> {
+    let mut st = c.prepare(
+        "SELECT o.source_id, s.external_id, o.start_ms, o.end_ms, o.tz_min
+           FROM v_observation o JOIN source s ON s.id = o.source_id
+          WHERE s.connector = 'lab' AND o.metric_id = (SELECT id FROM metric WHERE code = ?1) AND o.end_ms IS NOT NULL
+          ORDER BY o.start_ms DESC, o.source_id",
+    )?;
+    let rows = st.query_map([SESSION], |r| {
+        Ok(Session { source: r.get(0)?, device: r.get(1)?, start_ms: r.get(2)?, end_ms: r.get(3)?, tz_min: r.get(4)? })
+    })?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+/// Power bike rides, newest first, with their summary values and normalized power.
+pub fn bike_rides(c: &Db) -> Result<Vec<BikeRide>> {
+    let mut out = Vec::new();
+    let mut st = c.prepare_cached(
+        "SELECT m.code, o.value FROM v_observation o JOIN metric m ON m.id = o.metric_id
+          WHERE o.source_id = ?1 AND o.start_ms = ?2 AND m.code LIKE 'x:bike/%' AND m.code NOT LIKE '%\\_1s' ESCAPE '\\' AND m.code <> ?3",
+    )?;
+    for Session { source, device, start_ms, end_ms, tz_min } in sessions(c)? {
+        let values = st
+            .query_map(rusqlite::params![source, start_ms, SESSION], |r| Ok((r.get::<_, String>(0)?, r.get::<_, Value>(1)?)))?
+            .collect::<rusqlite::Result<BTreeMap<_, _>>>()?;
+        let power: Vec<f64> = series_of(c, source, "x:bike/power_1s", start_ms, end_ms)?.into_iter().map(|(_, v)| v).collect();
+        out.push(BikeRide { device, start_ms, end_ms, tz_min, values, np: normalized_power(&power) });
+    }
+    Ok(out)
+}
+
+#[derive(Debug, Clone, Default, Serialize, PartialEq, schemars::JsonSchema)]
+pub struct BikeSeries {
+    /// [start_ms, W], oldest first
+    pub power: Vec<(i64, f64)>,
+    /// [start_ms, /min]
+    pub cadence: Vec<(i64, f64)>,
+    /// [start_ms, /min]; seconds without a signal are absent
+    pub hr: Vec<(i64, f64)>,
+}
+
+/// One ride's values a second (the bike `device`'s ride starting at `start_ms`); not found when there is no such ride.
+pub fn bike_series(c: &Db, device: &str, start_ms: i64) -> Result<BikeSeries> {
+    let Some(Session { source, end_ms, .. }) = sessions(c)?.into_iter().find(|s| s.device == device && s.start_ms == start_ms) else {
+        return Err(crate::error::Error::not_found("no_ride", format!("{device} {start_ms}")));
+    };
+    Ok(BikeSeries {
+        power: series_of(c, source, "x:bike/power_1s", start_ms, end_ms)?,
+        cadence: series_of(c, source, "x:bike/cadence_1s", start_ms, end_ms)?,
+        hr: series_of(c, source, "x:bike/hr_1s", start_ms, end_ms)?,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -189,6 +324,18 @@ mod tests {
     #[test]
     fn categories() {
         assert_eq!(category_of("x:fd/cmj/peak_power"), "force");
+        assert_eq!(category_of("x:bike/power_avg"), "bike");
+        assert!(is_bike_series("x:bike/hr_1s") && !is_bike_series("x:bike/hr_avg") && !is_bike_series("x:fd/cmj/x_1s"));
         assert_eq!(category_of("loinc:2345-7"), crate::catalog::group_of("loinc:2345-7"));
+    }
+
+    #[test]
+    fn normalized_power_needs_30_seconds_and_weights_surges() {
+        assert_eq!(normalized_power(&[200.0; 29]), None);
+        assert!((normalized_power(&[200.0; 30]).unwrap() - 200.0).abs() < 1e-9);
+        // steady 150 W against 100/200 W in one-minute blocks: the same average, a higher NP
+        let blocks: Vec<f64> = (0..600).map(|i| if (i / 60) % 2 == 0 { 100.0 } else { 200.0 }).collect();
+        assert!(normalized_power(&blocks).unwrap() > 155.0);
+        assert!((normalized_power(&[150.0; 600]).unwrap() - 150.0).abs() < 1e-9);
     }
 }

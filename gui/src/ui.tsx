@@ -790,6 +790,13 @@ const GROUP_ICON: Record<string, ReactNode> = {
   sleep: <path d="M12.5 10A5.5 5.5 0 0 1 6 3.5a5.5 5.5 0 1 0 6.5 6.5z" />,
   activity: <path d="M9 2L4 9h4l-1 5 5-7H8z" />,
   force: <path d="M8 12V3M4.5 6.5 8 3l3.5 3.5M3 14h10" />,
+  bike: (
+    <>
+      <circle cx="4" cy="11" r="2.5" />
+      <circle cx="12" cy="11" r="2.5" />
+      <path d="M4 11l2.5-5H10l2 5M6.5 6 8 11h0M9 4h2" />
+    </>
+  ),
   lab: <path d="M6 2h4M6.5 2v4L3 13a1 1 0 0 0 .9 1.4h8.2A1 1 0 0 0 13 13L9.5 6V2" />,
   infectious: <path d="M8 2l5 2v4c0 3-2.2 5.2-5 6-2.8-.8-5-3-5-6V4z" />,
   tumor: (
@@ -828,6 +835,7 @@ export const TINT: Record<string, string> = {
   sleep: "#5a6ee0",
   activity: "#e0742a",
   force: "#c25a2f",
+  bike: "#2f8f86",
   lab: "#2a8db6",
   infectious: "#2f9873",
   tumor: "#b5627c",
@@ -922,6 +930,8 @@ export type SyncShown = {
   peers: { device: string; name: string; last_seen: number; last_synced?: number; up_to_date: boolean; skipped: number }[];
 };
 
+/** A power bike's ride: its curve a second (`x:bike/*_1s`) and its span are drawn in its report, never listed */
+export const bikeOnlyInReport = (code: string) => code === "x:bike/session" || (code.startsWith("x:bike/") && code.endsWith("_1s"));
 export const fdStart = (s: FdSession) => s.trials[0]!.start_ms;
 
 export const fdBest = (s: FdSession) => s.trials[s.best]!;

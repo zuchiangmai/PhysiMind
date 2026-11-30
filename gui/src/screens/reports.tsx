@@ -1,9 +1,9 @@
 import { type ReactNode, useState } from "react";
-import { type FdSession, type Measurement } from "../api";
-import { num, shortDate, unitLabel, when } from "../format";
-import { t } from "../i18n";
+import { type BikeRide, type BikeSeries, type FdSession, type Measurement, op } from "../api";
+import { clock, num, shortDate, unitLabel, when } from "../format";
+import { t, tk } from "../i18n";
 import { nameOf } from "../names";
-import { Btn, C, fdBest, fdStart, figure, fixed, Group } from "../ui";
+import { Btn, C, fdBest, fdStart, figure, fixed, Group, Loading, useOp } from "../ui";
 
 /** The figure each test's best jump is picked by (the core's labs::key_of) */
 const FD_KEY: Record<string, string> = { cmj: "x:fd/cmj/jump_height_imp_mom" };
@@ -200,6 +200,161 @@ export function FdReport({ sessions, names }: { sessions: FdSession[]; names?: R
         })}
       </dl>
       <p className="text-[13px] text-black/55 dark:text-white/55">{t("Each test is compared by its best jump with the previous test's best jump.")}</p>
+    </div>
+  );
+}
+
+// ---- Power bike rides (KICKR) ----------------------------------------------------------------------------------
+
+/** A ride's figures in the report, in order: code (or "np", "time"), label, unit, decimals; distance in km */
+const BIKE_ROWS: [string, string, string, number][] = [
+  ["time", tk("Duration"), "", 0],
+  ["x:bike/distance", tk("Distance"), "km", 2],
+  ["x:bike/work", tk("Work"), "kJ", 0],
+  ["x:bike/power_avg", tk("Average power"), "W", 0],
+  ["np", tk("Normalized power"), "W", 0],
+  ["x:bike/power_max", tk("Max power"), "W", 0],
+  ["x:bike/cadence_avg", tk("Average cadence"), "/min", 0],
+  ["x:bike/hr_avg", tk("Average heart rate"), "/min", 0],
+  ["x:bike/hr_max", tk("Max heart rate"), "/min", 0],
+];
+
+function bikeFigure(r: BikeRide, code: string): string {
+  if (code === "time") return clock(r.end_ms - r.start_ms);
+  const v = code === "np" ? r.np : figure(r, code);
+  if (v === null) return "–";
+  const row = BIKE_ROWS.find(([c]) => c === code)!;
+  // as readings are shown everywhere (whole from 100, one decimal from 10); distance in km to the 10 m
+  return code === "x:bike/distance" ? fixed(v / 1000, row[3]) : num(v);
+}
+
+/** One measure of a ride over its time: a line from its start to its end, its range beside it. */
+function RideCurve({ title, unit, pts, from, to }: { title: string; unit: string; pts: [number, number][]; from: number; to: number }) {
+  if (pts.length < 2) return null;
+  const vs = pts.map(([, v]) => v);
+  const lo = Math.min(...vs);
+  const hi = Math.max(...vs);
+  const span = Math.max(1, to - from);
+  // a gap (seconds without a reading, as heart rate without a signal) breaks the line
+  const lines: string[] = [];
+  let cur: string[] = [];
+  pts.forEach(([at, v], k) => {
+    if (k && at - pts[k - 1]![0] > 1500) {
+      lines.push(cur.join(" "));
+      cur = [];
+    }
+    cur.push(`${(((at - from) / span) * 100).toFixed(2)},${hi === lo ? 50 : (95 - ((v - lo) / (hi - lo)) * 90).toFixed(2)}`);
+  });
+  lines.push(cur.join(" "));
+  const u = unitLabel(unit);
+  return (
+    <figure className="rounded-2xl bg-white px-3 py-2.5 shadow-sm dark:bg-neutral-900" aria-label={t("{{name}}: {{lo}} to {{hi}} {{unit}}", { name: title, lo: num(lo), hi: num(hi), unit: u })}>
+      <figcaption className="mb-1 flex items-baseline justify-between gap-2 text-[13px]">
+        <span className="font-semibold">{title}</span>
+        <span className="tabular-nums text-black/55 dark:text-white/55">
+          {num(lo)}–{num(hi)} {u}
+        </span>
+      </figcaption>
+      <div className="h-24 text-primary [&_svg]:h-full [&_svg]:w-full [&_svg]:overflow-visible">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          {lines.map((l) => (
+            <polyline key={l.slice(0, 24)} points={l} fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+          ))}
+        </svg>
+      </div>
+      <div className="mt-0.5 flex justify-between text-xs tabular-nums text-black/55 dark:text-white/55" aria-hidden="true">
+        <span>0:00</span>
+        <span>{clock(to - from)}</span>
+      </div>
+    </figure>
+  );
+}
+
+function RideCurves({ ride }: { ride: BikeRide }) {
+  const [s, err] = useOp(() => op<BikeSeries>("labs.bike_series", { device: ride.device, start_ms: ride.start_ms }), [ride.device, ride.start_ms]);
+  if (err) return <p className="text-[13px] text-black/55 dark:text-white/55">{err}</p>;
+  if (!s) return <Loading />;
+  const at = { from: ride.start_ms, to: ride.end_ms };
+  return (
+    <div className="my-3 grid gap-2 wide:grid-cols-2">
+      <RideCurve title={t("Power")} unit="W" pts={s.power} {...at} />
+      <RideCurve title={t("Heart rate")} unit="/min" pts={s.hr} {...at} />
+      <RideCurve title={t("Cadence")} unit="/min" pts={s.cadence} {...at} />
+    </div>
+  );
+}
+
+/** Power bike rides: the latest by default, every ride in History; its figures and its curves a second. */
+export function BikeReport({ rides }: { rides: BikeRide[] }) {
+  const [i, setI] = useState(0);
+  const [hist, setHist] = useState(false);
+  const at = Math.min(i, Math.max(0, rides.length - 1));
+  const cur = rides[at];
+  if (!cur)
+    return (
+      <div className="flex flex-col gap-3">
+        <h3 className="mb-2 text-[17px] font-semibold">{t("No power bike rides yet")}</h3>
+        <p className="text-[13px] text-black/55 dark:text-white/55">{t("After a ride on the lab's power bike, it shows here.")}</p>
+      </div>
+    );
+  const pick = (n: number) => {
+    setI(n);
+    setHist(false);
+  };
+  return (
+    <div>
+      {/* the screen's title names the rides: here, which one */}
+      <header className="mb-3 flex items-center justify-between gap-4">
+        <p className="m-0 text-[13px] text-black/55 dark:text-white/55">
+          {cur.device} · {when(cur.start_ms, cur.tz_min)}
+        </p>
+        <Btn type="button" aria-expanded={hist} onClick={() => setHist(!hist)}>
+          {t("History")}
+        </Btn>
+      </header>
+      {hist && (
+        <Group aria-label={t("Ride history")}>
+          {rides.map((r, n) => (
+            <li key={`${r.device}|${r.start_ms}`}>
+              <button type="button" className="select-none flex w-full items-center gap-3 px-4 py-3 text-start" aria-current={n === at ? "true" : undefined} onClick={() => pick(n)}>
+                <span className="me-auto grid min-w-0 gap-px">
+                  <strong>{when(r.start_ms, r.tz_min)}</strong>
+                  <span className="text-[13px] text-black/55 dark:text-white/55">
+                    {clock(r.end_ms - r.start_ms)} · {bikeFigure(r, "x:bike/power_avg")} {unitLabel("W")}
+                  </span>
+                </span>
+                {n === 0 && <span className="inline-block rounded-full bg-black/5 px-2 py-0.5 text-xs whitespace-nowrap text-black/60 dark:bg-white/10 dark:text-white/60">{t("Latest")}</span>}
+                {n === at && <span aria-hidden="true">✓</span>}
+              </button>
+            </li>
+          ))}
+        </Group>
+      )}
+      {at > 0 && (
+        <p className="mb-4 rounded-2xl bg-amber-500/15 px-4 py-3 text-[15px] flex items-center justify-between gap-4" role="status">
+          <span>{t("Viewing the ride of {{date}}", { date: when(cur.start_ms, cur.tz_min) })}</span>
+          <Btn type="button" onClick={() => pick(0)}>
+            {t("Back to the latest")}
+          </Btn>
+        </p>
+      )}
+      <dl className="my-3 grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-2 [&>div]:rounded-2xl [&>div]:bg-white [&>div]:px-3 [&>div]:py-2.5 [&>div]:shadow-sm dark:[&>div]:bg-neutral-900 [&_dt]:text-xs [&_dt]:text-black/55 [&_dd]:mt-0.5 [&_dd]:text-lg [&_dd]:font-semibold [&_dd]:tabular-nums [&_dd_small]:text-xs [&_dd_small]:font-normal" aria-label={t("Each measure")}>
+        {BIKE_ROWS.map(([code, label, unit]) => {
+          const v = bikeFigure(cur, code);
+          const u = unitLabel(unit);
+          return (
+            <div key={code}>
+              <dt>{t(label)}</dt>
+              <dd>
+                {v}
+                {v !== "–" && u ? <small> {u}</small> : null}
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+      <RideCurves key={`${cur.device}|${cur.start_ms}`} ride={cur} />
+      <p className="text-[13px] text-black/55 dark:text-white/55">{t("Normalized power weighs surges more than steady riding: the 30-second rolling average, raised to the fourth power, averaged, and its fourth root taken.")}</p>
     </div>
   );
 }

@@ -1,0 +1,399 @@
+{
+ "name": "23-r14-row-checks",
+ "about": "R14: a pack row is taken only as the writers' checkRow would take it: tz_min an integer within -840..=840, end_ms NULL or >= start_ms, and a value fitting the local measure's agg (interval: end_ms > start_ms and NULL; none: non-empty text; level: NULL or a number; instant/cumulative: a number), numbers within +-(2^53 - 1) whether INTEGER or integral REAL. Skipped here: tz 900 and -900, an interval with a value, empty text, NULL on an instant measure, REAL 2^53 + 2 (an INTEGER beyond 2^53 is checked by each side's own tests: JavaScript can't read one back). Taken: the plain instant, a NULL interval span, text, a NULL level. b keeps its own.",
+ "a": {
+  "metrics": [
+   {
+    "code": "x:fixture_span",
+    "name": "Fixture span",
+    "unit": "s",
+    "agg": "interval"
+   },
+   {
+    "code": "x:fixture_note",
+    "name": "Fixture note",
+    "unit": "",
+    "agg": "none"
+   },
+   {
+    "code": "x:fixture_level",
+    "name": "Fixture level",
+    "unit": "W",
+    "agg": "level"
+   }
+  ],
+  "sources": [
+   {
+    "connector": "whoop",
+    "external_id": "u1",
+    "name": "WHOOP",
+    "priority": 100
+   }
+  ]
+ },
+ "b": {
+  "metrics": [
+   {
+    "code": "x:fixture_span",
+    "name": "Fixture span",
+    "unit": "s",
+    "agg": "interval"
+   },
+   {
+    "code": "x:fixture_note",
+    "name": "Fixture note",
+    "unit": "",
+    "agg": "none"
+   },
+   {
+    "code": "x:fixture_level",
+    "name": "Fixture level",
+    "unit": "W",
+    "agg": "level"
+   }
+  ],
+  "sources": [
+   {
+    "connector": "whoop",
+    "external_id": "u1",
+    "name": "WHOOP",
+    "priority": 100
+   }
+  ],
+  "imports": [
+   {
+    "uid": "019a0000-0000-7000-8000-000000000025",
+    "connector": "whoop",
+    "external_id": "u1",
+    "status": "done"
+   }
+  ],
+  "obs": [
+   {
+    "code": "loinc:40443-4",
+    "connector": "whoop",
+    "external_id": "u1",
+    "start_ms": 1790000000000,
+    "uid": "019a0000-0000-7000-8000-000000000025",
+    "tz_min": 480,
+    "value": {
+     "t": "integer",
+     "v": 60
+    }
+   },
+   {
+    "code": "x:fixture_span",
+    "connector": "whoop",
+    "external_id": "u1",
+    "start_ms": 1790000000010,
+    "uid": "019a0000-0000-7000-8000-000000000025",
+    "tz_min": 480,
+    "value": {
+     "t": "null"
+    },
+    "end_ms": 1790000000020
+   },
+   {
+    "code": "x:fixture_note",
+    "connector": "whoop",
+    "external_id": "u1",
+    "start_ms": 1790000000006,
+    "uid": "019a0000-0000-7000-8000-000000000025",
+    "tz_min": 480,
+    "value": {
+     "t": "text",
+     "v": "ok"
+    }
+   },
+   {
+    "code": "x:fixture_level",
+    "connector": "whoop",
+    "external_id": "u1",
+    "start_ms": 1790000000007,
+    "uid": "019a0000-0000-7000-8000-000000000025",
+    "tz_min": 480,
+    "value": {
+     "t": "null"
+    }
+   },
+   {
+    "code": "loinc:40443-4",
+    "connector": "whoop",
+    "external_id": "u1",
+    "start_ms": 1790000000001,
+    "uid": "019a0000-0000-7000-8000-000000000025",
+    "tz_min": 900,
+    "value": {
+     "t": "integer",
+     "v": 61
+    }
+   },
+   {
+    "code": "loinc:40443-4",
+    "connector": "whoop",
+    "external_id": "u1",
+    "start_ms": 1790000000002,
+    "uid": "019a0000-0000-7000-8000-000000000025",
+    "tz_min": -900,
+    "value": {
+     "t": "integer",
+     "v": 62
+    }
+   },
+   {
+    "code": "x:fixture_span",
+    "connector": "whoop",
+    "external_id": "u1",
+    "start_ms": 1790000000003,
+    "uid": "019a0000-0000-7000-8000-000000000025",
+    "tz_min": 480,
+    "value": {
+     "t": "integer",
+     "v": 5
+    },
+    "end_ms": 1790000004000
+   },
+   {
+    "code": "x:fixture_note",
+    "connector": "whoop",
+    "external_id": "u1",
+    "start_ms": 1790000000005,
+    "uid": "019a0000-0000-7000-8000-000000000025",
+    "tz_min": 480,
+    "value": {
+     "t": "text",
+     "v": ""
+    }
+   },
+   {
+    "code": "loinc:40443-4",
+    "connector": "whoop",
+    "external_id": "u1",
+    "start_ms": 1790000000009,
+    "uid": "019a0000-0000-7000-8000-000000000025",
+    "tz_min": 480,
+    "value": {
+     "t": "null"
+    }
+   },
+   {
+    "code": "loinc:40443-4",
+    "connector": "whoop",
+    "external_id": "u1",
+    "start_ms": 1790000000011,
+    "uid": "019a0000-0000-7000-8000-000000000025",
+    "tz_min": 480,
+    "value": {
+     "t": "real",
+     "v": 9007199254740994
+    }
+   }
+  ]
+ },
+ "expect": {
+  "sources": [
+   {
+    "connector": "whoop",
+    "external_id": "u1",
+    "name": "WHOOP",
+    "priority": 100
+   }
+  ],
+  "imports": [
+   {
+    "uid": "019a0000-0000-7000-8000-000000000025",
+    "connector": "whoop",
+    "external_id": "u1",
+    "status": "done"
+   }
+  ],
+  "obs": [
+   {
+    "code": "loinc:40443-4",
+    "connector": "whoop",
+    "external_id": "u1",
+    "start_ms": 1790000000000,
+    "uid": "019a0000-0000-7000-8000-000000000025",
+    "tz_min": 480,
+    "value": {
+     "t": "integer",
+     "v": 60
+    }
+   },
+   {
+    "code": "x:fixture_span",
+    "connector": "whoop",
+    "external_id": "u1",
+    "start_ms": 1790000000010,
+    "uid": "019a0000-0000-7000-8000-000000000025",
+    "tz_min": 480,
+    "value": {
+     "t": "null"
+    },
+    "end_ms": 1790000000020
+   },
+   {
+    "code": "x:fixture_note",
+    "connector": "whoop",
+    "external_id": "u1",
+    "start_ms": 1790000000006,
+    "uid": "019a0000-0000-7000-8000-000000000025",
+    "tz_min": 480,
+    "value": {
+     "t": "text",
+     "v": "ok"
+    }
+   },
+   {
+    "code": "x:fixture_level",
+    "connector": "whoop",
+    "external_id": "u1",
+    "start_ms": 1790000000007,
+    "uid": "019a0000-0000-7000-8000-000000000025",
+    "tz_min": 480,
+    "value": {
+     "t": "null"
+    }
+   }
+  ]
+ },
+ "expect_b": {
+  "sources": [
+   {
+    "connector": "whoop",
+    "external_id": "u1",
+    "name": "WHOOP",
+    "priority": 100
+   }
+  ],
+  "imports": [
+   {
+    "uid": "019a0000-0000-7000-8000-000000000025",
+    "connector": "whoop",
+    "external_id": "u1",
+    "status": "done"
+   }
+  ],
+  "obs": [
+   {
+    "code": "loinc:40443-4",
+    "connector": "whoop",
+    "external_id": "u1",
+    "start_ms": 1790000000000,
+    "uid": "019a0000-0000-7000-8000-000000000025",
+    "tz_min": 480,
+    "value": {
+     "t": "integer",
+     "v": 60
+    }
+   },
+   {
+    "code": "x:fixture_span",
+    "connector": "whoop",
+    "external_id": "u1",
+    "start_ms": 1790000000010,
+    "uid": "019a0000-0000-7000-8000-000000000025",
+    "tz_min": 480,
+    "value": {
+     "t": "null"
+    },
+    "end_ms": 1790000000020
+   },
+   {
+    "code": "x:fixture_note",
+    "connector": "whoop",
+    "external_id": "u1",
+    "start_ms": 1790000000006,
+    "uid": "019a0000-0000-7000-8000-000000000025",
+    "tz_min": 480,
+    "value": {
+     "t": "text",
+     "v": "ok"
+    }
+   },
+   {
+    "code": "x:fixture_level",
+    "connector": "whoop",
+    "external_id": "u1",
+    "start_ms": 1790000000007,
+    "uid": "019a0000-0000-7000-8000-000000000025",
+    "tz_min": 480,
+    "value": {
+     "t": "null"
+    }
+   },
+   {
+    "code": "loinc:40443-4",
+    "connector": "whoop",
+    "external_id": "u1",
+    "start_ms": 1790000000001,
+    "uid": "019a0000-0000-7000-8000-000000000025",
+    "tz_min": 900,
+    "value": {
+     "t": "integer",
+     "v": 61
+    }
+   },
+   {
+    "code": "loinc:40443-4",
+    "connector": "whoop",
+    "external_id": "u1",
+    "start_ms": 1790000000002,
+    "uid": "019a0000-0000-7000-8000-000000000025",
+    "tz_min": -900,
+    "value": {
+     "t": "integer",
+     "v": 62
+    }
+   },
+   {
+    "code": "x:fixture_span",
+    "connector": "whoop",
+    "external_id": "u1",
+    "start_ms": 1790000000003,
+    "uid": "019a0000-0000-7000-8000-000000000025",
+    "tz_min": 480,
+    "value": {
+     "t": "integer",
+     "v": 5
+    },
+    "end_ms": 1790000004000
+   },
+   {
+    "code": "x:fixture_note",
+    "connector": "whoop",
+    "external_id": "u1",
+    "start_ms": 1790000000005,
+    "uid": "019a0000-0000-7000-8000-000000000025",
+    "tz_min": 480,
+    "value": {
+     "t": "text",
+     "v": ""
+    }
+   },
+   {
+    "code": "loinc:40443-4",
+    "connector": "whoop",
+    "external_id": "u1",
+    "start_ms": 1790000000009,
+    "uid": "019a0000-0000-7000-8000-000000000025",
+    "tz_min": 480,
+    "value": {
+     "t": "null"
+    }
+   },
+   {
+    "code": "loinc:40443-4",
+    "connector": "whoop",
+    "external_id": "u1",
+    "start_ms": 1790000000011,
+    "uid": "019a0000-0000-7000-8000-000000000025",
+    "tz_min": 480,
+    "value": {
+     "t": "real",
+     "v": 9007199254740994
+    }
+   }
+  ]
+ }
+}

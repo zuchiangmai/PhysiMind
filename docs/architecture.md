@@ -19,9 +19,11 @@ crates/
     daily.rs  erase.rs  review.rs  batches.rs  query.rs  merge.rs  aead.rs  pack.rs  blob.rs  keys.rs  profile.rs
     sync.rs                     LAN sync core: inventory (wire form, parser), fingerprints, digest, wants, synced settings (docs/lan-sync.md §6, §8)
     syncstate.rs                the profile's sealed `sync` file: joined, paused, peers, negative cache, resume cursors (§9)
-    data/metrics.tsv            generated from the web catalog (catalog.data + body + lab)
+    labs.rs                     lab devices' results read as measurements: seca scans, ForceDecks sessions, power bike rides (+ normalized power)
+    data/metrics.tsv            generated from the web catalog (catalog.data + body + lab + fd + bike)
     tests/fixtures/             web-made backup + expected results (scripts/web-fixture.ts)
     tests/fixtures/merge/       shared merge cases with the web, hand-derived (docs/merge-fixes.md §9)
+    tests/fixtures/ingest/      shared result files made by the web (a synthetic power bike ride) and what each writes
   health-api/    operation table: OpDef registry, Ctx, Caller, call(), schemas
     sync.rs                     LAN sync session, sans-IO: framing, hello → inventories → wants → packs → done (lan-sync §6.3)
   health/        bin: clap CLI, OS keychain KeyStore, clock and timezone
@@ -126,7 +128,8 @@ The API uses UTC ms, with `tz_min` on each item. The CLI resolves `tz_min` for e
 | The 24 spec checks (DB design §8, split into numbered assertions) | `health-core/tests/spec.rs` |
 | Web parity (backup made by the web code → same `v_daily` and `v_observation`) | `health-core/tests/parity.rs` |
 | Merge order independence, idempotent re-import, no rows left after erase | `health-core/tests/merge.rs` |
-| Merge fixes R1–R8, G1–G3 and unit keys, the same cases the web runs | `health-core/tests/merge_fixtures.rs` |
+| Merge fixes R1–R15, G1–G3, the power bike cases and unit keys, the same cases the web runs | `health-core/tests/merge_fixtures.rs` |
+| Result files ingested as the web ingests them (outcome, rows per code, values, absent points); a ride read back with its normalized power and curves | `health-core/tests/ingest_fixtures.rs` |
 | Sync convergence: three devices, random changes, subset exchange; erase-after-takeover; a review confirmed twice | `health-core/tests/sync.rs` |
 | Inventory wire form and parser, synced settings; split imports and resume | `health-core/tests/sync_wire.rs`, `sync_part.rs` |
 | Sync sessions: up to date, both ways, join and large-erase questions, resume, negative cache, files, settings, limits; random interleavings and cuts | `health-api/tests/sync_engine.rs`, `sync_random.rs` |

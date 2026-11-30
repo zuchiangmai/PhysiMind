@@ -144,13 +144,22 @@ export const GROUPS: { key: string; label: string; sensitive: boolean }[] = [
   { key: "other", label: tk("Other"), sensitive: true },
   { key: "derived", label: tk("Computed by agents"), sensitive: true },
 ];
-/** The home page's categories: the groups, with lab devices that have a card of their own (VALD ForceDecks: force,
- *  after activity, as the web's model.ts). Exports and grants keep using GROUPS. */
+/** The home page's categories: the groups, with lab devices that have a card of their own (VALD ForceDecks: force;
+ *  the power bike: bike; after activity, as the web's model.ts). Exports and grants keep using GROUPS. */
 export const HOME_GROUPS: { key: string; label: string; sensitive: boolean }[] = [
   ...GROUPS.slice(0, 4),
   { key: "force", label: tk("Strength and jumps"), sensitive: false },
+  { key: "bike", label: tk("Power bike"), sensitive: false },
   ...GROUPS.slice(4),
 ];
+/** A ride's length: "42:05", or "1:02:05" from an hour */
+export function clock(ms: number): string {
+  const s = Math.max(0, Math.round(ms / 1000));
+  const h = Math.floor(s / 3600);
+  const mm = String(Math.floor(s / 60) % 60);
+  const ss = String(s % 60).padStart(2, "0");
+  return h ? `${h}:${mm.padStart(2, "0")}:${ss}` : `${mm}:${ss}`;
+}
 export const groupLabel = (k: string) => t(GROUPS.find((g) => g.key === k)?.label ?? k);
 
 export const SOURCE_KIND: Record<string, string> = {
