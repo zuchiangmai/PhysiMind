@@ -39,11 +39,6 @@ pub fn category_of(code: &str) -> &'static str {
     }
 }
 
-/// A power bike's one-a-second measure (its ride's curve), not a figure of its own
-pub fn is_bike_series(code: &str) -> bool {
-    code.starts_with("x:bike/") && code.ends_with("_1s")
-}
-
 #[derive(Debug, Clone, Serialize, PartialEq, schemars::JsonSchema)]
 pub struct Measurement {
     pub start_ms: i64,
@@ -183,7 +178,8 @@ pub struct BikeRide {
 }
 
 /// Normalized power: the fourth root of the mean fourth power of the 30-second rolling average, the window ending at
-/// each sample from the 30th on (samples in time order, one a second). None with fewer than 30 samples.
+/// each sample from the 30th on (samples in time order, one a second). None with fewer than 30 samples. The window is
+/// 30 samples, not 30 seconds: a second without power isn't filled (the bike reports every second).
 pub fn normalized_power(power: &[f64]) -> Option<f64> {
     if power.len() < NP_WINDOW {
         return None;
@@ -205,11 +201,12 @@ fn number(v: &Value) -> Option<f64> {
     }
 }
 
-/// One measure of a ride, a second at a time: (start_ms, value), oldest first.
+/// One measure of a ride, a second at a time: (start_ms, value), oldest first. A ride's seconds lie in [start, end):
+/// a ride starting where another ended doesn't take its first second.
 fn series_of(c: &Db, source: i64, code: &str, from: i64, to: i64) -> Result<Vec<(i64, f64)>> {
     let mut st = c.prepare_cached(
         "SELECT o.start_ms, o.value FROM v_observation o
-          WHERE o.source_id = ?1 AND o.metric_id = (SELECT id FROM metric WHERE code = ?2) AND o.start_ms BETWEEN ?3 AND ?4
+          WHERE o.source_id = ?1 AND o.metric_id = (SELECT id FROM metric WHERE code = ?2) AND o.start_ms >= ?3 AND o.start_ms < ?4
           ORDER BY o.start_ms",
     )?;
     let rows = st.query_map(rusqlite::params![source, code, from, to], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Value>(1)?)))?;
@@ -250,8 +247,10 @@ fn sessions(c: &Db) -> Result<Vec<Session>> {
 pub fn bike_rides(c: &Db) -> Result<Vec<BikeRide>> {
     let mut out = Vec::new();
     let mut st = c.prepare_cached(
+        // the measures named first (a primary key search per measure), never a scan of every row joined to its name
         "SELECT m.code, o.value FROM v_observation o JOIN metric m ON m.id = o.metric_id
-          WHERE o.source_id = ?1 AND o.start_ms = ?2 AND m.code LIKE 'x:bike/%' AND m.code NOT LIKE '%\\_1s' ESCAPE '\\' AND m.code <> ?3",
+          WHERE o.source_id = ?1 AND o.start_ms = ?2
+            AND o.metric_id IN (SELECT id FROM metric WHERE code LIKE 'x:bike/%' AND code NOT LIKE '%\\_1s' ESCAPE '\\' AND code <> ?3)",
     )?;
     for Session { source, device, start_ms, end_ms, tz_min } in sessions(c)? {
         let values = st
@@ -325,7 +324,6 @@ mod tests {
     fn categories() {
         assert_eq!(category_of("x:fd/cmj/peak_power"), "force");
         assert_eq!(category_of("x:bike/power_avg"), "bike");
-        assert!(is_bike_series("x:bike/hr_1s") && !is_bike_series("x:bike/hr_avg") && !is_bike_series("x:fd/cmj/x_1s"));
         assert_eq!(category_of("loinc:2345-7"), crate::catalog::group_of("loinc:2345-7"));
     }
 

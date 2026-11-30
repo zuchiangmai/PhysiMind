@@ -257,8 +257,9 @@ function RideCurve({ title, unit, pts, from, to }: { title: string; unit: string
       </figcaption>
       <div className="h-24 text-primary [&_svg]:h-full [&_svg]:w-full [&_svg]:overflow-visible">
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          {lines.map((l) => (
-            <polyline key={l.slice(0, 24)} points={l} fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+          {lines.map((l, k) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: the pieces of one line, in order
+            <polyline key={k} points={l} fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
           ))}
         </svg>
       </div>
