@@ -1,11 +1,11 @@
 // The phone's health store (Apple Health on iPhone, Health Connect on Android): connecting it, its state, and the
 // syncs the app runs by itself. What is read and written, and how, is the runtime's (health-runtime/src/syshealth.rs).
-import { Dialog, DialogButton } from "konsta/react";
+import { DialogButton } from "konsta/react";
 import { useCallback, useEffect, useState } from "react";
 import { inBackground, op } from "../api";
 import { when } from "../format";
 import { t } from "../i18n";
-import { Btn, card, errText, Problem } from "../ui";
+import { Btn, card, errText, Modal, Problem } from "../ui";
 
 type Status = {
   kind: "healthkit" | "health_connect" | null;
@@ -133,9 +133,9 @@ export function SystemHealthCard() {
       )}
       {note && <p className="text-[13px] text-black/55 dark:text-white/55" role="status">{note}</p>}
       <Problem text={err} />
-      <Dialog
+      <Modal
         opened={!!other}
-        onBackdropClick={() => setOther(undefined)}
+        close={() => setOther(undefined)}
         title={t("Read it on this device?")}
         content={t("{{device}} reads {{name}} now. Reading it here instead stops it there; what it already read stays.", { device: other, name })}
         buttons={

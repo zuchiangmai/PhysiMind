@@ -1,6 +1,6 @@
 // The UI's building blocks on Konsta UI (owner, 2026-11-27: Konsta only, no custom CSS for now): the look chosen,
 // buttons, grouped lists and cards, so every screen draws them the same way.
-import { Button, Navbar, NavbarBackLink, Page as KPage, Popup, Preloader, Segmented, SegmentedButton, Toggle } from "konsta/react";
+import { Button, Dialog, Navbar, NavbarBackLink, Page as KPage, Popup, Preloader, Segmented, SegmentedButton, Toggle } from "konsta/react";
 import { type ComponentProps, createContext, type ReactNode, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { type Day, type FdSession, inBackground, inBackgroundNow, isAndroid, type Measurement, type Metric, onChange, op, openLink, OpError, type Point, type Source } from "./api";
@@ -550,6 +550,31 @@ export function Screen({ title, children }: { title: ReactNode; children: ReactN
       <Heading space="mb-4">{title}</Heading>
       {children}
     </section>
+  );
+}
+
+/** Konsta's Dialog, drawn in Konsta's root rather than where it is written: inside a grouped list every child is
+ *  painted white (the dialog's dimmed backdrop too), and the page's own layer would keep the backdrop under the tab
+ *  bar. Its backdrop is ours: the screen it opened over, dimmed and blurred (Konsta's only dims). The system's back
+ *  (Android) closes it first, as the backdrop does. */
+export function Modal({ opened, close, ...rest }: Omit<ComponentProps<typeof Dialog>, "onBackdropClick" | "backdrop"> & { opened: boolean; close: () => void }) {
+  useLayer(close, opened);
+  // Konsta's root, once it is on the page (its look and safe areas apply there)
+  const [root, setRoot] = useState<Element | null>(null);
+  useEffect(() => setRoot(document.querySelector(".k-app")), []);
+  return (
+    root &&
+    createPortal(
+      <>
+        <div
+          className={`fixed inset-0 z-40 bg-black/25 backdrop-blur-md transition-opacity duration-300 ${opened ? "" : "pointer-events-none invisible opacity-0"}`}
+          onClick={close}
+          aria-hidden="true"
+        />
+        <Dialog opened={opened} backdrop={false} {...rest} />
+      </>,
+      root,
+    )
   );
 }
 

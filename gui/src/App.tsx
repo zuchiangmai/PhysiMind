@@ -1,4 +1,4 @@
-import { Dialog, DialogButton, Page as KPage, Navbar, NavbarBackLink, Tabbar, TabbarLink, ToolbarPane } from "konsta/react";
+import { DialogButton, Page as KPage, Navbar, NavbarBackLink, Tabbar, TabbarLink, ToolbarPane } from "konsta/react";
 import { onLink, takeLink } from "./deeplink";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -26,7 +26,7 @@ import { ProfilePage } from "./screens/profile";
 import { Review } from "./screens/review";
 import { ScanButton } from "./screens/scan";
 import { useSystemHealthSync } from "./screens/syshealth";
-import { Btn, Chevron, errText, GroupIcon, Icon, LangSelect, MAC, MOD, type Page, Problem, TitleContext, type Titles, useAppearance, useOp, useTitles, useWide } from "./ui";
+import { Btn, Chevron, errText, GroupIcon, Icon, LangSelect, MAC, Modal, MOD, type Page, Problem, TitleContext, type Titles, useAppearance, useOp, useTitles, useWide } from "./ui";
 
 /** Narrow screens (phones): the floating tab bar's pages; the other sections are reached from More. */
 type Tab = "readings" | "add" | "more";
@@ -632,9 +632,9 @@ function Shell({ status }: { status?: Status }) {
           );
         })}
       </main>
-      <Dialog
+      <Modal
         opened={strangeLink}
-        onBackdropClick={() => setStrangeLink(false)}
+        close={() => setStrangeLink(false)}
         title={t("Can't open this link")}
         content={t("PhysiMind opens the codes on lab devices. This address isn't one.")}
         buttons={<DialogButton onClick={() => setStrangeLink(false)}>{t("OK")}</DialogButton>}

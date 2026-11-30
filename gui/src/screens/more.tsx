@@ -1,9 +1,9 @@
-import { Dialog, DialogButton } from "konsta/react";
+import { DialogButton } from "konsta/react";
 import { type ReactNode, useState } from "react";
 import { type AppUpdate, type Batch, checkUpdate, isAndroid, isMobile, op, openUpdate, type Status } from "../api";
 import { ago, shortDate } from "../format";
 import { t } from "../i18n";
-import { birthLabel, Callout, Choice, errText, Group, GroupIcon, Heading, Icon, Item, LangSelect, type Look, type Page, type Personal, Row, setLook, sexLabel, type SyncShown, useLook, useOp, type WhoopStatus } from "../ui";
+import { birthLabel, Callout, Choice, errText, Group, GroupIcon, Heading, Icon, Item, LangSelect, Modal, type Look, type Page, type Personal, Row, setLook, sexLabel, type SyncShown, useLook, useOp, type WhoopStatus } from "../ui";
 import { SyncValue, useSyncLive } from "./account";
 
 /** How the app looks: the platform's own (and the system's dark mode), or either look, light or dark, chosen to
@@ -20,47 +20,58 @@ function LookSelect() {
   return <Choice label={t("Appearance")} icon={<Icon k="look" />} color="#c2185b" value={value} options={options} onChange={setLook} />;
 }
 
-/** Asks GitHub for a newer app and, if there is one, opens its package to download and install. */
-function UpdateRow() {
+/** The app's version. On Android it also checks for a newer one when tapped (GitHub; an iPhone updates through the
+ *  App Store): up to date says so in the row, a newer version offers its package to download and install. */
+function VersionRow({ version }: { version?: string }) {
   const [busy, setBusy] = useState(false);
-  const [found, setFound] = useState<AppUpdate>();
+  const [latest, setLatest] = useState(false);
+  const [offer, setOffer] = useState<AppUpdate>();
   const [err, setErr] = useState<string>();
   const check = async () => {
     if (busy) return;
     setBusy(true);
+    setLatest(false);
     setErr(undefined);
     try {
-      setFound(await checkUpdate());
+      const found = await checkUpdate();
+      if (found.newer) setOffer(found);
+      else setLatest(true);
     } catch (e) {
       setErr(errText(e));
     } finally {
       setBusy(false);
     }
   };
-  const close = () => (setFound(undefined), setErr(undefined));
+  const close = () => (setOffer(undefined), setErr(undefined));
+  if (!isAndroid) return <Item color="#9e9e9e" icon={<Icon k="about" />} title={t("Version")} after={version ?? "–"} />;
   return (
     <>
-      <Row color="#43a047" icon={<Icon k="update" />} label={t("Check for updates")} value={busy ? t("Checking…") : undefined} onClick={() => void check()} />
-      <Dialog
-        opened={!!found || !!err}
-        onBackdropClick={close}
-        title={err ? t("Can't check for updates") : found?.newer ? t("PhysiMind {{version}} is available", { version: found.latest }) : t("PhysiMind is up to date")}
+      <Item
+        color="#9e9e9e"
+        icon={<Icon k="about" />}
+        title={t("Version")}
+        text={busy ? t("Checking…") : latest ? t("Latest version") : t("Check for updates")}
+        after={version ?? "–"}
+        chevron={false}
+        onClick={() => void check()}
+      />
+      <Modal
+        opened={!!offer || !!err}
+        close={close}
+        title={err ? t("Can't check for updates") : t("PhysiMind {{version}} is available", { version: offer?.latest ?? "" })}
         content={
           <span className="whitespace-pre-line">
-            {err ??
-              (found?.newer
-                ? `${t("You have {{version}}. The new version downloads in your browser; open it to install it.", { version: found.current })}${found.notes ? `\n\n${found.notes}` : ""}`
-                : t("You have the latest version, {{version}}.", { version: found?.current ?? "" }))}
+            {err ?? `${t("You have {{version}}. The new version downloads in your browser; open it to install it.", { version: offer?.current ?? "" })}${offer?.notes ? `\n\n${offer.notes}` : ""}`}
           </span>
         }
         buttons={
-          found?.newer && found.url ? (
+          offer?.url ? (
             <>
               <DialogButton onClick={close}>{t("Later")}</DialogButton>
               <DialogButton
                 strong
                 onClick={() => {
-                  openUpdate(found.url!);
+                  openUpdate(offer.url!);
                   close();
                 }}
               >
@@ -139,9 +150,7 @@ export function More({ go, status }: { go: (p: Page, want?: string) => void; sta
         {row("#757575", <Icon k="scale" />, t("Open-source licenses"), "about", "licenses")}
         <LookSelect />
         <LangSelect />
-        <Item color="#9e9e9e" icon={<Icon k="about" />} title={t("Version")} after={status?.version ?? "–"} />
-        {/* Android installs updates from GitHub by hand; an iPhone updates through the App Store */}
-        {isAndroid && <UpdateRow />}
+        <VersionRow version={status?.version} />
       </Group>
     </section>
   );
